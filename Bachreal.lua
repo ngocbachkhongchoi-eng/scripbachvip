@@ -1,4 +1,4 @@
--- Bachreal v4 for Delta. Targets the RealKid BloxFruits auth flow observed
+-- Bachreal v5 for Delta. Targets the RealKid BloxFruits auth flow observed
 -- in the public September 2026 deobfuscation; other branches may differ.
 
 if not game then
@@ -398,13 +398,14 @@ task.spawn(function()
 end)
 
 local scriptUrl
+local isBloxFruits = false
 if game.PlaceId == 107778070777162 or game.PlaceId == 80978566387592 then
     scriptUrl = "https://cdnrealkidhub.pages.dev/RealKidEgg.lua"
 elseif game.GameId == 10200395747 then
     status("GaG2 upstream currently returns 404", true)
     return
 else
-    scriptUrl = "https://cdnrealkidhub.pages.dev/BloxFruits.lua"
+    isBloxFruits = true
 end
 
 local function validSource(body)
@@ -412,7 +413,7 @@ local function validSource(body)
         and body:find("Luraph", 1, true) ~= nil
 end
 
-local function timedFetch(fetcher, seconds)
+local function timedFetch(fetcher, seconds, validator)
     local result = { done = false }
     task.spawn(function()
         result.ok, result.body = pcall(fetcher)
@@ -425,35 +426,40 @@ local function timedFetch(fetcher, seconds)
     end
     if not result.done then return nil, "timed out" end
     if not result.ok then return nil, tostring(result.body) end
-    if not validSource(result.body) then return nil, "invalid or incomplete response" end
+    if not (validator or validSource)(result.body) then return nil, "invalid or incomplete response" end
     return result.body
 end
 
-local source, requestError
-if type(originalRequest) == "function" then
-    status("Downloading source via Delta request")
-    source, requestError = timedFetch(function()
-        local response = originalRequest({
-            Url = scriptUrl,
-            Method = "GET",
-            Headers = {
-                ["User-Agent"] = "Mozilla/5.0",
-                ["Accept"] = "*/*",
-                ["Referer"] = "https://cdnrealkidhub.pages.dev/",
-            },
-        })
-        if type(response) ~= "table" then error("no response table") end
-        local code = tonumber(response.StatusCode or response.Status or 0) or 0
-        if code ~= 0 and (code < 200 or code >= 300) then error("HTTP " .. tostring(code)) end
-        return response.Body or response.body
-    end, 12)
-end
-if not source then
-    status("Delta request failed; trying Roblox HttpGet")
-    local httpError
-    source, httpError = timedFetch(function() return game:HttpGet(scriptUrl) end, 12)
+local source
+if isBloxFruits then
+    local sourceParts = {}
+    local partLength = 212277
+    for i = 1, 8 do
+        local path = string.format("https://raw.githubusercontent.com/ngocbachkhongchoi-eng/scripbachvip/main/upstream/parts/BloxFruits-2026-12-03-%02d.txt", i)
+        status(string.format("Downloading original functions %d/8", i))
+        local part, partError = timedFetch(function()
+            return game:HttpGet(path)
+        end, 20, function(body)
+            return type(body) == "string" and #body == partLength
+        end)
+        if not part then
+            status(string.format("Part %d/8 failed: %s", i, tostring(partError)), true)
+            return
+        end
+        sourceParts[i] = part
+        task.wait()
+    end
+    source = table.concat(sourceParts)
+    if #source ~= 1698216 or not validSource(source) then
+        status("Downloaded source is incomplete", true)
+        return
+    end
+else
+    status("Downloading original functions")
+    local sourceError
+    source, sourceError = timedFetch(function() return game:HttpGet(scriptUrl) end, 20)
     if not source then
-        status("Download failed: " .. tostring(requestError) .. " / " .. tostring(httpError), true)
+        status("Download failed: " .. tostring(sourceError), true)
         return
     end
 end
