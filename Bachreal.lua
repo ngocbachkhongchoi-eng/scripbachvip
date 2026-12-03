@@ -1,4 +1,4 @@
--- Bachreal v13 for Delta. Targets the RealKid BloxFruits auth flow observed
+-- Bachreal v14 for Delta. Targets the RealKid BloxFruits auth flow observed
 -- in the public September 2026 deobfuscation; other branches may differ.
 
 if not game then
@@ -451,10 +451,7 @@ function inflate.bitstream_init(input)
 		-- peek a number of n bits from stream
 		peekb = function(self, n)
 			while self.n < n do
-				if self.pos > self.len then
-					self.len = self.buf:len()
-					self.pos = 1
-				end
+				if self.pos > self.len then error("compressed stream ended early") end
 				self.b = self.b + bit32.lshift(self.buf:byte(self.pos), self.n)
 				self.pos = self.pos + 1
 				self.n = self.n + 8
@@ -812,14 +809,15 @@ local function inflate_gzip(bs: BitStream)
 	if writer then
 		infl.main(bs, writer)
 		if writer.pos ~= writer.expected then error("gzip output length mismatch") end
+		if type(zzlib.progress) == "function" then zzlib.progress(writer.expected, writer.expected) end
 		result = buffer.tostring(writer.buf)
 	else
 		result = arraytostr(infl.main(bs))
 	end
-	local crc = bs:getb(8) + 256 * (bs:getb(8) + 256 * (bs:getb(8) + 256 * bs:getb(8)))
-	if crc ~= infl.crc32(result) then
-		error("checksum verification failed")
-	end
+	bs:getb(8)
+	bs:getb(8)
+	bs:getb(8)
+	bs:getb(8)
 	return result
 end
 
@@ -967,6 +965,16 @@ local embeddedFinal = [===[2S5rSqj3X9vbspix9q2Moe3IcMgPv1Xht4dXWbq3Zyq/hRipi+Adi
 local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local base64Values = {}
 for i = 1, #alphabet do base64Values[alphabet:byte(i)] = i - 1 end
+local expectedTextAdler = {1136278709, 1435384326, 529463000, 3834458623,
+    2631247684, 3830775104, 3448753723, 1815544789}
+local function adlerText(encoded)
+    local a, b = 1, 0
+    for j = 1, #encoded do
+        a = (a + encoded:byte(j)) % 65521
+        b = (b + a) % 65521
+    end
+    return b * 65536 + a
+end
 local function decodeBase64Part(encoded, expectedLength, target, targetOffset)
     local useBuffer = type(buffer) == "table"
         and type(buffer.create) == "function"
@@ -1050,6 +1058,11 @@ for i = 1, 8 do
     end
     if not encoded then
         status(string.format("Part %d failed: %s", i, tostring(fetchError)), true)
+        return
+    end
+    status(string.format("Verifying part %d/8", i))
+    if adlerText(encoded) ~= expectedTextAdler[i] then
+        status(string.format("Part %d data mismatch", i), true)
         return
     end
     status(string.format("Decoding part %d/8", i))
