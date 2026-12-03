@@ -1,4 +1,4 @@
--- Bachreal v16 for Delta. Targets the RealKid BloxFruits auth flow observed
+-- Bachreal v17 for Delta. Targets the RealKid BloxFruits auth flow observed
 -- in the public September 2026 deobfuscation; other branches may differ.
 
 if not game then
@@ -455,21 +455,19 @@ for i = 1, 8 do
         embeddedLast = nil
     else
         local url = string.format(sourcePath, i)
-        if type(originalRequest) == "function" then
-            status(string.format("Delta request %d/7", i))
-            part, fetchError = timedPart(function()
+        status(string.format("HttpGet source part %d/7", i))
+        part, fetchError = timedPart(function() return game:HttpGet(url) end, 12)
+        if not part and type(originalRequest) == "function" then
+            status(string.format("Delta request fallback %d/7", i))
+            local requestError
+            part, requestError = timedPart(function()
                 local response = originalRequest({ Url = url, Method = "GET" })
                 if type(response) ~= "table" then error("no response table") end
                 local code = tonumber(response.StatusCode or response.Status or 0) or 0
                 if code ~= 0 and (code < 200 or code >= 300) then error("HTTP " .. tostring(code)) end
                 return response.Body or response.body
             end, 12)
-        end
-        if not part then
-            status(string.format("HttpGet fallback %d/7", i))
-            local httpError
-            part, httpError = timedPart(function() return game:HttpGet(url) end, 12)
-            if not part then fetchError = tostring(fetchError) .. " / " .. tostring(httpError) end
+            if not part then fetchError = tostring(fetchError) .. " / " .. tostring(requestError) end
         end
     end
     if not part then
