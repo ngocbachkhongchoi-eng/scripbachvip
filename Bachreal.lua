@@ -1,4 +1,4 @@
--- Bachreal v7 for Delta. Targets the RealKid BloxFruits auth flow observed
+-- Bachreal v8 for Delta. Targets the RealKid BloxFruits auth flow observed
 -- in the public September 2026 deobfuscation; other branches may differ.
 
 if not game then
@@ -274,7 +274,7 @@ local function styleItem(item)
     local isTitle = item:IsA("TextLabel") and item.Text:find("Bachreal", 1, true)
     local paint = isFrame or isControl
     if not paint and not isTitle then return end
-    if paint and item.BackgroundTransparency >= 0.9 then
+    if isFrame and item.BackgroundTransparency >= 0.9 then
         styled[item] = "waiting"
         local connection
         connection = item:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
@@ -289,6 +289,7 @@ local function styleItem(item)
     end
     styled[item] = true
     if paint then
+        if isControl then item.BackgroundTransparency = 0.08 end
         item.BackgroundColor3 = Color3.fromRGB(40, 22, 70)
         local corner = item:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
         corner.CornerRadius = UDim.new(0, isFrame and 14 or 9)
@@ -304,14 +305,18 @@ local function styleItem(item)
         stroke.Transparency = 0.18
         stroke.Parent = item
 
-        if isFrame and not item:FindFirstChildOfClass("UIGradient") then
+        if not item:FindFirstChildOfClass("UIGradient") then
             local gradient = Instance.new("UIGradient")
             gradient.Name = "BachrealDepth"
             gradient.Rotation = 95
-            gradient.Color = ColorSequence.new({
+            gradient.Color = ColorSequence.new(isFrame and {
                 ColorSequenceKeypoint.new(0, Color3.fromRGB(104, 62, 161)),
                 ColorSequenceKeypoint.new(0.48, Color3.fromRGB(52, 27, 88)),
                 ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 13, 45)),
+            } or {
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(145, 90, 213)),
+                ColorSequenceKeypoint.new(0.46, Color3.fromRGB(82, 44, 134)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 21, 76)),
             })
             gradient.Parent = item
         end
@@ -404,35 +409,69 @@ task.spawn(function()
     end
 end)
 
-local launcherUrl = "https://raw.githubusercontent.com/realkidhub/realkid/refs/heads/main/main.lua"
-status("Loading original RealKid launcher")
-local fetchOk, launcher = pcall(function() return game:HttpGet(launcherUrl) end)
-if not fetchOk or type(launcher) ~= "string" or #launcher < 100 then
-    status("Launcher download failed: " .. tostring(launcher), true)
+local sourceUrl = "https://raw.githubusercontent.com/ngocbachkhongchoi-eng/scripbachvip/9a7a954eb9db7f9c330c651d320d763e1d2bfb01/upstream/BloxFruits-2026-12-03.lua"
+local function validOriginalSource(body)
+    return type(body) == "string" and #body == 1698216
+        and body:find("Luraph", 1, true) ~= nil
+end
+local function timedSource(fetcher, seconds)
+    local result = { done = false }
+    task.spawn(function()
+        result.ok, result.body = pcall(fetcher)
+        result.done = true
+    end)
+    local elapsed = 0
+    while not result.done and elapsed < seconds do
+        local waited = task.wait(0.25)
+        elapsed = elapsed + (type(waited) == "number" and math.max(0.05, waited) or 0.25)
+    end
+    if not result.done then return nil, "timed out" end
+    if not result.ok then return nil, tostring(result.body) end
+    if not validOriginalSource(result.body) then return nil, "incomplete response" end
+    return result.body
+end
+status("Downloading original functions from GitHub")
+local source, fetchError = timedSource(function() return game:HttpGet(sourceUrl) end, 20)
+if not source and type(originalRequest) == "function" then
+    status("GitHub HttpGet failed; trying Delta request")
+    local requestError
+    source, requestError = timedSource(function()
+        local response = originalRequest({ Url = sourceUrl, Method = "GET" })
+        if type(response) ~= "table" then error("no response table") end
+        local code = tonumber(response.StatusCode or response.Status or 0) or 0
+        if code ~= 0 and (code < 200 or code >= 300) then error("HTTP " .. tostring(code)) end
+        return response.Body or response.body
+    end, 20)
+    if not source then fetchError = tostring(fetchError) .. " / " .. tostring(requestError) end
+end
+if not source then
+    status("Download failed: " .. tostring(fetchError), true)
     return
 end
-local compileOk, chunk, compileError = pcall(originalLoadstring, launcher)
+status("Compiling original functions")
+local compileOk, chunk, compileError = pcall(originalLoadstring, source)
+source = nil
 if not compileOk or type(chunk) ~= "function" then
-    status("Launcher compile failed: " .. tostring(compileError or chunk), true)
+    status("Compile failed: " .. tostring(compileError or chunk), true)
     return
 end
 local envOk, environment = pcall(getfenv, chunk)
 if not envOk then
-    status("Cannot read launcher environment: " .. tostring(environment), true)
+    status("Cannot read script environment: " .. tostring(environment), true)
     return
 end
 local installed, reason = installEnvironment(environment)
 if not installed then
-    status("Cannot patch launcher environment: " .. tostring(reason), true)
+    status("Cannot patch script environment: " .. tostring(reason), true)
     return
 end
-status("Original launcher patched; running")
+status("Starting original functions")
 task.spawn(function()
     local ok, runError = pcall(chunk)
     if not ok then
-        status("Launcher error: " .. tostring(runError), true)
+        status("Original script error: " .. tostring(runError), true)
     elseif not menuSeen then
-        status("Original launcher returned; waiting for menu")
+        status("Original functions started; waiting for menu")
     end
 end)
 task.delay(25, function()
@@ -447,3 +486,4 @@ task.delay(25, function()
         })
     end)
 end)
+
