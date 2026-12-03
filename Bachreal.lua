@@ -1,4 +1,4 @@
--- Bachreal v15 for Delta. Targets the RealKid BloxFruits auth flow observed
+-- Bachreal v16 for Delta. Targets the RealKid BloxFruits auth flow observed
 -- in the public September 2026 deobfuscation; other branches may differ.
 
 if not game then
@@ -488,7 +488,6 @@ for i = 1, 8 do
     end
     part = nil
     status(string.format("Source part %d/8 ready", i))
-    if i < 8 then task.wait() end
 end
 
 status("Assembling original source")
