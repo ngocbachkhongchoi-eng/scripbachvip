@@ -1,4 +1,4 @@
--- Bachreal v9 for Delta. Targets the RealKid BloxFruits auth flow observed
+-- Bachreal v11 for Delta. Targets the RealKid BloxFruits auth flow observed
 -- in the public September 2026 deobfuscation; other branches may differ.
 
 if not game then
@@ -918,12 +918,29 @@ if not unpackOk or type(unpacker) ~= "table" or type(unpacker.gunzip) ~= "functi
     status("Decompressor init failed: " .. tostring(unpacker), true)
     return
 end
-local sourceUrl = "https://raw.githubusercontent.com/ngocbachkhongchoi-eng/scripbachvip/7372230e11cf3a77ed82ac7155123d5c9ac8a4b3/upstream/BloxFruits-2026-12-03.lua.gz"
-local function validCompressedSource(body)
-    return type(body) == "string" and #body == 1264908
-        and body:byte(1) == 31 and body:byte(2) == 139
+local sourcePath = "https://raw.githubusercontent.com/ngocbachkhongchoi-eng/scripbachvip/6b4e93440904488f7ecbbb0361326fbe5efc28ee/upstream/compressed-text/BloxFruits-2026-12-03-%02d.txt"
+local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local base64Values = {}
+for i = 1, #alphabet do base64Values[alphabet:byte(i)] = i - 1 end
+local function decodeBase64Part(encoded, expectedLength)
+    local bytes = {}
+    local value, bits = 0, 0
+    for i = 1, #encoded do
+        local digit = base64Values[encoded:byte(i)]
+        if digit == nil then error("invalid base64 character") end
+        value = value * 64 + digit
+        bits = bits + 6
+        if bits >= 8 then
+            bits = bits - 8
+            bytes[#bytes + 1] = string.char(math.floor(value / (2 ^ bits)) % 256)
+            value = value % (2 ^ bits)
+        end
+    end
+    local decoded = table.concat(bytes)
+    if #decoded ~= expectedLength then error("decoded part length mismatch") end
+    return decoded
 end
-local function timedSource(fetcher, seconds)
+local function timedPart(fetcher, seconds, expectedLength)
     local result = { done = false }
     task.spawn(function()
         result.ok, result.body = pcall(fetcher)
@@ -936,25 +953,49 @@ local function timedSource(fetcher, seconds)
     end
     if not result.done then return nil, "timed out" end
     if not result.ok then return nil, tostring(result.body) end
-    if not validCompressedSource(result.body) then return nil, "incomplete response" end
+    if type(result.body) ~= "string" or #result.body ~= expectedLength then
+        return nil, "incomplete response"
+    end
     return result.body
 end
-status("Downloading compressed functions")
-local packed, fetchError = timedSource(function() return game:HttpGet(sourceUrl) end, 20)
-if not packed and type(originalRequest) == "function" then
-    status("GitHub HttpGet failed; trying Delta request")
-    local requestError
-    packed, requestError = timedSource(function()
-        local response = originalRequest({ Url = sourceUrl, Method = "GET" })
-        if type(response) ~= "table" then error("no response table") end
-        local code = tonumber(response.StatusCode or response.Status or 0) or 0
-        if code ~= 0 and (code < 200 or code >= 300) then error("HTTP " .. tostring(code)) end
-        return response.Body or response.body
-    end, 20)
-    if not packed then fetchError = tostring(fetchError) .. " / " .. tostring(requestError) end
+local pieces = {}
+for i = 1, 8 do
+    local partUrl = string.format(sourcePath, i)
+    local expectedTextLength = i == 8 and 210832 or 210816
+    local expectedBinaryLength = i == 8 and 158124 or 158112
+    status(string.format("Downloading compressed text %d/8", i))
+    local encoded, fetchError = timedPart(function() return game:HttpGet(partUrl) end,
+        15, expectedTextLength)
+    if not encoded and type(originalRequest) == "function" then
+        status(string.format("Trying Delta request for part %d/8", i))
+        local requestError
+        encoded, requestError = timedPart(function()
+            local response = originalRequest({ Url = partUrl, Method = "GET" })
+            if type(response) ~= "table" then error("no response table") end
+            local code = tonumber(response.StatusCode or response.Status or 0) or 0
+            if code ~= 0 and (code < 200 or code >= 300) then error("HTTP " .. tostring(code)) end
+            return response.Body or response.body
+        end, 15, expectedTextLength)
+        if not encoded then fetchError = tostring(fetchError) .. " / " .. tostring(requestError) end
+    end
+    if not encoded then
+        status(string.format("Part %d/8 failed: %s", i, tostring(fetchError)), true)
+        return
+    end
+    local decodeOk, decoded = pcall(decodeBase64Part, encoded, expectedBinaryLength)
+    encoded = nil
+    if not decodeOk then
+        status(string.format("Part %d/8 decode failed: %s", i, tostring(decoded)), true)
+        return
+    end
+    pieces[i] = decoded
+    task.wait()
 end
-if not packed then
-    status("Download failed: " .. tostring(fetchError), true)
+status("Assembling compressed functions")
+local packed = table.concat(pieces)
+pieces = nil
+if #packed ~= 1264908 or packed:byte(1) ~= 31 or packed:byte(2) ~= 139 then
+    status("Compressed data is incomplete", true)
     return
 end
 status("Decompressing original functions")
@@ -1003,5 +1044,7 @@ task.delay(25, function()
         })
     end)
 end)
+
+
 
 
