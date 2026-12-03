@@ -407,11 +407,55 @@ else
     scriptUrl = "https://cdnrealkidhub.pages.dev/BloxFruits.lua"
 end
 
-status("Downloading source")
-local fetchOk, source = pcall(function() return game:HttpGet(scriptUrl) end)
-if not fetchOk or type(source) ~= "string" then
-    status("Download failed: " .. tostring(source), true)
-    return
+local function validSource(body)
+    return type(body) == "string" and #body > 10000
+        and body:find("Luraph", 1, true) ~= nil
+end
+
+local function timedFetch(fetcher, seconds)
+    local result = { done = false }
+    task.spawn(function()
+        result.ok, result.body = pcall(fetcher)
+        result.done = true
+    end)
+    local elapsed = 0
+    while not result.done and elapsed < seconds do
+        local waited = task.wait(0.25)
+        elapsed = elapsed + (type(waited) == "number" and math.max(0.05, waited) or 0.25)
+    end
+    if not result.done then return nil, "timed out" end
+    if not result.ok then return nil, tostring(result.body) end
+    if not validSource(result.body) then return nil, "invalid or incomplete response" end
+    return result.body
+end
+
+local source, requestError
+if type(originalRequest) == "function" then
+    status("Downloading source via Delta request")
+    source, requestError = timedFetch(function()
+        local response = originalRequest({
+            Url = scriptUrl,
+            Method = "GET",
+            Headers = {
+                ["User-Agent"] = "Mozilla/5.0",
+                ["Accept"] = "*/*",
+                ["Referer"] = "https://cdnrealkidhub.pages.dev/",
+            },
+        })
+        if type(response) ~= "table" then error("no response table") end
+        local code = tonumber(response.StatusCode or response.Status or 0) or 0
+        if code ~= 0 and (code < 200 or code >= 300) then error("HTTP " .. tostring(code)) end
+        return response.Body or response.body
+    end, 12)
+end
+if not source then
+    status("Delta request failed; trying Roblox HttpGet")
+    local httpError
+    source, httpError = timedFetch(function() return game:HttpGet(scriptUrl) end, 12)
+    if not source then
+        status("Download failed: " .. tostring(requestError) .. " / " .. tostring(httpError), true)
+        return
+    end
 end
 status("Downloaded " .. tostring(#source) .. " bytes; compiling")
 local compileOk, chunk, compileError = pcall(originalLoadstring, source)
