@@ -1,4 +1,4 @@
--- Bachreal v17 for Delta. Targets the RealKid BloxFruits auth flow observed
+-- Bachreal v18 for Delta. Targets the RealKid BloxFruits auth flow observed
 -- in the public September 2026 deobfuscation; other branches may differ.
 
 if not game then
@@ -16,16 +16,16 @@ local uiOk, uiErr = pcall(function()
     statusGui.ResetOnSpawn = false
     statusGui.DisplayOrder = 100000
     statusLabel = Instance.new("TextLabel")
-    statusLabel.Size = UDim2.new(0.9, 0, 0, 64)
+    statusLabel.Size = UDim2.new(0.42, 0, 0, 92)
     statusLabel.AnchorPoint = Vector2.new(0.5, 0)
     statusLabel.Position = UDim2.new(0.5, 0, 0, 18)
     statusLabel.BackgroundColor3 = Color3.fromRGB(40, 22, 70)
-    statusLabel.BackgroundTransparency = 0.12
+    statusLabel.BackgroundTransparency = 0.08
     statusLabel.TextColor3 = Color3.fromRGB(249, 244, 255)
-    statusLabel.TextSize = 14
+    statusLabel.TextSize = 15
     statusLabel.TextWrapped = true
     statusLabel.Font = Enum.Font.GothamBold
-    statusLabel.Text = "Bachreal: starting..."
+    statusLabel.Text = "BACHREAL\nDang chuan bi chuc nang..."
     statusLabel.Parent = statusGui
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 12)
@@ -45,7 +45,7 @@ local function status(message, failed)
     local line = "[Bachreal] " .. tostring(message)
     if failed then warn(line) else print(line) end
     if statusLabel and statusGui and statusGui.Parent then
-        statusLabel.Text = line
+        statusLabel.Text = "BACHREAL\n" .. tostring(message)
         statusLabel.TextColor3 = failed and Color3.fromRGB(255, 180, 180)
             or Color3.fromRGB(249, 244, 255)
         statusGui.Enabled = true
@@ -443,6 +443,18 @@ local function timedPart(fetcher, seconds)
     return result.body
 end
 
+local CACHE_FILE = "BachrealSourceCache-2026-12-03.lua"
+local source
+if type(originalReadfile) == "function" then
+    local ok, cached = pcall(originalReadfile, CACHE_FILE)
+    if ok and type(cached) == "string" and #cached == 1698216
+        and adlerText(cached) == 1598363333 then
+        source = cached
+        embeddedLast = nil
+        status("Cached source ready")
+    end
+end
+if not source then
 local useBuffer = type(buffer) == "table" and type(buffer.create) == "function"
     and type(buffer.writestring) == "function" and type(buffer.tostring) == "function"
 local sourceBuffer = useBuffer and buffer.create(1698216) or nil
@@ -489,12 +501,20 @@ for i = 1, 8 do
 end
 
 status("Assembling original source")
-local source = sourceBuffer and buffer.tostring(sourceBuffer) or table.concat(pieces)
+source = sourceBuffer and buffer.tostring(sourceBuffer) or table.concat(pieces)
 sourceBuffer = nil
 pieces = nil
 if #source ~= 1698216 or not source:find("Luraph", 1, true) then
     status("Original source is incomplete", true)
     return
+end
+if type(originalWritefile) == "function" then
+    local snapshot = source
+    task.spawn(function()
+        local ok, err = pcall(originalWritefile, CACHE_FILE, snapshot)
+        if not ok then warn("[Bachreal] Cache save failed: " .. tostring(err)) end
+    end)
+end
 end
 status("Compiling original functions")
 local compileOk, chunk, compileError = pcall(originalLoadstring, source)
