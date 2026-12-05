@@ -1,0 +1,458 @@
+-- Bachpreium: VoidRift key gate and red UI skin for TeddyHub's two game scripts.
+-- The game code is fetched from its original publisher after the key is verified.
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+if not player then return end
+local playerGui = player:WaitForChild("PlayerGui", 10)
+if not playerGui then return end
+local global = type(getgenv) == "function" and getgenv() or _G
+if type(global.BachpreiumCleanup) == "function" then
+    pcall(global.BachpreiumCleanup)
+end
+local connections = {}
+local function connect(signal, callback)
+    local connection = signal:Connect(callback)
+    connections[#connections + 1] = connection
+    return connection
+end
+
+local VERIFY_URL = "https://voidrift-keys.ngocbachkhongny.workers.dev/api/verify"
+local SESSION_FILE = "VoidRift_session.json" -- Reuse the same device and key as VoidRift.
+local SOURCE_ROOT = "https://raw.githubusercontent.com/teddyhubdev/diepvy/refs/heads/main/"
+local STEAL_AN_EGG_PLACE = 107778070777162
+local sourceFile = game.PlaceId == STEAL_AN_EGG_PLACE and "StealAnEgg.lua" or "BloxFruits.lua"
+
+local old = playerGui:FindFirstChild("BachpreiumGate")
+if old then old:Destroy() end
+
+local RED = Color3.fromRGB(226, 39, 65)
+local RED_DARK = Color3.fromRGB(73, 12, 25)
+local RED_PALE = Color3.fromRGB(255, 228, 232)
+local BG = Color3.fromRGB(17, 7, 12)
+local PANEL = Color3.fromRGB(33, 8, 16)
+local MUTED = Color3.fromRGB(194, 151, 160)
+local ERROR = Color3.fromRGB(255, 122, 143)
+local RED_GRADIENT = ColorSequence.new(Color3.fromRGB(127, 23, 40), RED_DARK)
+
+local function new(className, parent, props)
+    local object = Instance.new(className)
+    for key, value in pairs(props) do object[key] = value end
+    object.Parent = parent
+    return object
+end
+local function round(object, radius)
+    new("UICorner", object, { CornerRadius = UDim.new(0, radius) })
+end
+local function tween(object, seconds, props)
+    local animation = TweenService:Create(object,
+        TweenInfo.new(seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
+    animation:Play()
+end
+local function notify(message)
+    pcall(function()
+        StarterGui:SetCore("SendNotification", { Title = "bachpreium", Text = message, Duration = 5 })
+    end)
+end
+
+local gui = new("ScreenGui", playerGui, {
+    Name = "BachpreiumGate", ResetOnSpawn = false, IgnoreGuiInset = true,
+    DisplayOrder = 100000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+})
+global.BachpreiumCleanup = function()
+    for _, connection in ipairs(connections) do pcall(function() connection:Disconnect() end) end
+    if gui and gui.Parent then gui:Destroy() end
+end
+local shade = new("Frame", gui, {
+    Name = "Shade", Size = UDim2.fromScale(1, 1),
+    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4,
+    BorderSizePixel = 0,
+})
+local shadow = new("Frame", gui, {
+    Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0.5, 11, 0.5, 16), Size = UDim2.new(0.82, 0, 0, 305),
+    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.38,
+    BorderSizePixel = 0,
+})
+new("UISizeConstraint", shadow, { MaxSize = Vector2.new(520, 305) })
+round(shadow, 18)
+local card = new("Frame", gui, {
+    Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0.82, 0, 0, 305),
+    BackgroundColor3 = BG, BorderSizePixel = 0, Active = true,
+})
+new("UISizeConstraint", card, { MaxSize = Vector2.new(520, 305) })
+round(card, 18)
+new("UIGradient", card, {
+    Rotation = 125,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 15, 28)),
+        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(29, 9, 17)),
+        ColorSequenceKeypoint.new(1, BG),
+    }),
+})
+new("UIStroke", card, { Color = RED, Thickness = 2, Transparency = 0.1 })
+local scale = new("UIScale", card, { Scale = 0.86 })
+local topLine = new("Frame", card, {
+    Position = UDim2.new(0, 20, 0, 16), Size = UDim2.new(1, -40, 0, 4),
+    BackgroundColor3 = RED, BorderSizePixel = 0,
+})
+round(topLine, 3)
+new("UIGradient", topLine, {
+    Color = ColorSequence.new(RED_PALE, RED), Rotation = 10,
+})
+local title = new("TextLabel", card, {
+    Position = UDim2.new(0, 24, 0, 38), Size = UDim2.new(1, -80, 0, 36),
+    BackgroundTransparency = 1, Text = "bachpreium", Font = Enum.Font.GothamBlack,
+    TextSize = 28, TextColor3 = RED_PALE, TextXAlignment = Enum.TextXAlignment.Left,
+})
+local subtitle = new("TextLabel", card, {
+    Position = UDim2.new(0, 25, 0, 80), Size = UDim2.new(1, -50, 0, 25),
+    BackgroundTransparency = 1, Text = "STEAL AN EGG  /  BLOX FRUITS",
+    Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = MUTED,
+    TextXAlignment = Enum.TextXAlignment.Left,
+})
+local close = new("TextButton", card, {
+    Position = UDim2.new(1, -54, 0, 35), Size = UDim2.fromOffset(30, 30),
+    BackgroundColor3 = RED_DARK, Text = "X", Font = Enum.Font.GothamBold,
+    TextSize = 16, TextColor3 = RED_PALE, BorderSizePixel = 0,
+})
+round(close, 8)
+local keyBox = new("TextBox", card, {
+    Position = UDim2.new(0, 24, 0, 119), Size = UDim2.new(1, -48, 0, 51),
+    BackgroundColor3 = Color3.fromRGB(24, 7, 13), BorderSizePixel = 0,
+    Text = "", PlaceholderText = "Vui lòng nhập key ở đây", ClearTextOnFocus = false,
+    Font = Enum.Font.GothamMedium, TextSize = 17, TextColor3 = RED_PALE,
+    PlaceholderColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left,
+})
+round(keyBox, 11)
+new("UIStroke", keyBox, { Color = RED_DARK, Thickness = 1.5 })
+new("UIPadding", keyBox, { PaddingLeft = UDim.new(0, 13), PaddingRight = UDim.new(0, 13) })
+local button = new("TextButton", card, {
+    Position = UDim2.new(0, 24, 0, 185), Size = UDim2.new(1, -48, 0, 49),
+    BackgroundColor3 = RED, BorderSizePixel = 0, Text = "CHECK KEY",
+    Font = Enum.Font.GothamBold, TextSize = 17, TextColor3 = Color3.new(1, 1, 1),
+})
+round(button, 11)
+new("UIGradient", button, { Color = ColorSequence.new(Color3.fromRGB(255, 78, 92), RED), Rotation = 90 })
+local status = new("TextLabel", card, {
+    Position = UDim2.new(0, 25, 0, 246), Size = UDim2.new(1, -50, 0, 43),
+    BackgroundTransparency = 1, Text = "Nhập key VoidRift để mở " ..
+        (sourceFile == "StealAnEgg.lua" and "Steal an Egg" or "Blox Fruits"),
+    Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = MUTED,
+    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+})
+local bubble = new("TextButton", gui, {
+    Name = "B", Position = UDim2.new(0, 22, 0.25, 0), Size = UDim2.fromOffset(49, 49),
+    BackgroundColor3 = RED_DARK, BorderSizePixel = 0, Text = "B",
+    Font = Enum.Font.GothamBlack, TextSize = 25, TextColor3 = RED_PALE,
+    Visible = false, Active = true,
+})
+round(bubble, 25)
+new("UIStroke", bubble, { Color = RED, Thickness = 2 })
+
+local function showCard(visible)
+    shade.Visible = visible
+    shadow.Visible = visible
+    card.Visible = visible
+    bubble.Visible = not visible
+    if visible then
+        scale.Scale = 0.86
+        tween(scale, 0.3, { Scale = 1 })
+    end
+end
+connect(close.Activated, function() showCard(false) end)
+connect(bubble.Activated, function() showCard(true) end)
+showCard(true)
+
+-- Drag the card by its title; this also works with touch screens.
+local dragging, dragStart, cardStart
+connect(title.InputBegan, function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or
+       input.UserInputType == Enum.UserInputType.Touch then
+        dragging = input
+        dragStart = input.Position
+        cardStart = card.Position
+    end
+end)
+connect(UserInputService.InputChanged, function(input)
+    if dragging and (input == dragging or
+       (dragging.UserInputType == Enum.UserInputType.MouseButton1 and
+        input.UserInputType == Enum.UserInputType.MouseMovement)) then
+        local delta = input.Position - dragStart
+        local pos = UDim2.new(cardStart.X.Scale, cardStart.X.Offset + delta.X,
+            cardStart.Y.Scale, cardStart.Y.Offset + delta.Y)
+        card.Position = pos
+        shadow.Position = UDim2.new(pos.X.Scale, pos.X.Offset + 11,
+            pos.Y.Scale, pos.Y.Offset + 16)
+    end
+end)
+connect(UserInputService.InputEnded, function(input)
+    if input == dragging then dragging = nil end
+end)
+
+local function requestApi()
+    if type(request) == "function" then return request end
+    if type(http_request) == "function" then return http_request end
+    if syn and type(syn.request) == "function" then return syn.request end
+    if http and type(http.request) == "function" then return http.request end
+    if fluxus and type(fluxus.request) == "function" then return fluxus.request end
+end
+local function validDeviceId(id)
+    return type(id) == "string" and id:match(
+        "^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$") ~= nil
+end
+local deviceId, savedKey
+local function saveSession(key)
+    if type(writefile) ~= "function" or type(readfile) ~= "function" or not deviceId then
+        return false
+    end
+    local content = HttpService:JSONEncode({ deviceId = deviceId, key = key or "", userId = player.UserId })
+    local ok, stored = pcall(function()
+        writefile(SESSION_FILE, content)
+        return readfile(SESSION_FILE) == content
+    end)
+    if ok and stored then savedKey = key; return true end
+    return false
+end
+local function loadSession()
+    if type(writefile) ~= "function" or type(readfile) ~= "function" then return false end
+    local ok, text = pcall(readfile, SESSION_FILE)
+    if ok and type(text) == "string" then
+        local decoded, data = pcall(function() return HttpService:JSONDecode(text) end)
+        if decoded and type(data) == "table" then
+            if validDeviceId(data.deviceId) then deviceId = data.deviceId:lower() end
+            if data.userId == player.UserId and type(data.key) == "string" then
+                savedKey = data.key
+            end
+        end
+    end
+    if not deviceId then
+        deviceId = HttpService:GenerateGUID(false):lower()
+        if not saveSession(nil) then deviceId = nil; return false end
+    end
+    return true
+end
+
+-- The original files are protected. Rebrand only GUI instances they create;
+-- avoid renaming Instance.Name because their own code may use those names.
+local function replaceBrand(value)
+    if type(value) ~= "string" then return value end
+    local result = value:gsub("[Tt][Ee][Dd][Dd][Yy][%s_%-]*[Hh][Uu][Bb]", "bachpreium")
+    return result:gsub("[Tt][Ee][Dd][Dd][Yy]", "bachpreium")
+end
+local themed = setmetatable({}, { __mode = "k" })
+local function themeObject(object)
+    if themed[object] then return end
+    themed[object] = true
+    local function paint()
+      pcall(function()
+        if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+            local changed = replaceBrand(object.Text)
+            if object.Text ~= changed then object.Text = changed end
+            if object.TextColor3 ~= RED_PALE then object.TextColor3 = RED_PALE end
+            if object:IsA("TextBox") then
+                local placeholder = replaceBrand(object.PlaceholderText)
+                if object.PlaceholderText ~= placeholder then object.PlaceholderText = placeholder end
+                if object.PlaceholderColor3 ~= MUTED then object.PlaceholderColor3 = MUTED end
+            end
+        end
+        if object:IsA("TextButton") or object:IsA("ImageButton") then
+            if object.BackgroundTransparency < 0.96 and object.BackgroundColor3 ~= RED_DARK then
+                object.BackgroundColor3 = RED_DARK
+            end
+        elseif object:IsA("Frame") or object:IsA("ScrollingFrame") or
+               object:IsA("TextBox") or object:IsA("CanvasGroup") then
+            if object.BackgroundTransparency < 0.96 and object.BackgroundColor3 ~= PANEL then
+                object.BackgroundColor3 = PANEL
+            end
+        end
+        if object:IsA("ImageButton") or object:IsA("ImageLabel") then
+            if object.ImageColor3 ~= RED_PALE then object.ImageColor3 = RED_PALE end
+        end
+        if object:IsA("UIStroke") and object.Color ~= RED then object.Color = RED end
+        if object:IsA("UIGradient") then
+            if object.Color ~= RED_GRADIENT then object.Color = RED_GRADIENT end
+        end
+        if object:IsA("ScrollingFrame") and object.ScrollBarImageColor3 ~= RED then
+            object.ScrollBarImageColor3 = RED
+        end
+      end)
+    end
+    paint()
+    -- Protected menu code may set colors after parenting an object. Apply the
+    -- red skin again when those visible properties change, without polling.
+    local queued = false
+    local function repaint()
+        if queued then return end
+        queued = true
+        task.defer(function()
+            queued = false
+            if object.Parent then paint() end
+        end)
+    end
+    pcall(function()
+        if object:IsA("GuiObject") then
+            connect(object:GetPropertyChangedSignal("BackgroundColor3"), repaint)
+        end
+        if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+            connect(object:GetPropertyChangedSignal("Text"), repaint)
+            connect(object:GetPropertyChangedSignal("TextColor3"), repaint)
+        end
+        if object:IsA("UIStroke") or object:IsA("UIGradient") then
+            connect(object:GetPropertyChangedSignal("Color"), repaint)
+        end
+        if object:IsA("ImageButton") or object:IsA("ImageLabel") then
+            connect(object:GetPropertyChangedSignal("ImageColor3"), repaint)
+        end
+    end)
+end
+local watchedRoots = setmetatable({}, { __mode = "k" })
+local function themeRoot(root)
+    if watchedRoots[root] or root == gui then return end
+    watchedRoots[root] = true
+    connect(root.DescendantAdded, function(object) task.defer(themeObject, object) end)
+    task.spawn(function()
+        for index, object in ipairs(root:GetDescendants()) do
+            themeObject(object)
+            if index % 60 == 0 then task.wait() end
+        end
+    end)
+end
+local function watchNewGuis()
+    local containers = { playerGui, CoreGui }
+    if type(gethui) == "function" then
+        local ok, container = pcall(gethui)
+        if ok and typeof(container) == "Instance" then table.insert(containers, container) end
+    end
+    local seen = {}
+    for _, container in ipairs(containers) do
+        if not seen[container] then
+            seen[container] = true
+            pcall(function()
+                local original = {}
+                for _, child in ipairs(container:GetChildren()) do
+                    if child:IsA("ScreenGui") then original[child] = true end
+                end
+                connect(container.DescendantAdded, function(child)
+                    if child:IsA("ScreenGui") and not original[child] then themeRoot(child) end
+                end)
+            end)
+        end
+    end
+end
+
+local busy, verified, sourceLoaded = false, false, false
+local verifyAttempt = 0
+local function setStatus(message, color)
+    status.Text = message
+    status.TextColor3 = color or MUTED
+end
+local function launchSource()
+    if sourceLoaded then return end
+    sourceLoaded = true
+    watchNewGuis()
+    setStatus("Đã xác thực. Đang mở chức năng " .. sourceFile .. "...")
+    task.spawn(function()
+        local ok, err = pcall(function()
+            local source = game:HttpGet(SOURCE_ROOT .. sourceFile)
+            if type(source) ~= "string" or #source < 100 then error("Không tải được mã gốc") end
+            local run, compileError = loadstring(source)
+            if not run then error(compileError or "Không biên dịch được mã gốc") end
+            run()
+        end)
+        if ok then
+            setStatus("Chào mừng ae thành công vô scrip", RED_PALE)
+            notify("Chào mừng ae thành công vô scrip")
+            task.delay(1.2, function() if gui.Parent then showCard(false) end end)
+        else
+            sourceLoaded = false
+            setStatus("Mã gốc không mở được: " .. tostring(err), ERROR)
+            button.Text = "THỬ MỞ LẠI"
+            notify("Không mở được chức năng gốc")
+        end
+    end)
+end
+local function verify(optionalKey)
+    if busy then return end
+    if verified then launchSource(); return end
+    local value = type(optionalKey) == "string" and optionalKey or keyBox.Text
+    local key = value:gsub("^%s+", ""):gsub("%s+$", "")
+    if #key ~= 32 or key:sub(1, 9) ~= "VoidRift-" then
+        setStatus("Key cần có dạng VoidRift-XXXXX-XXXXX-XXXXX-XXXXX", ERROR)
+        return
+    end
+    local send = requestApi()
+    if not send then
+        setStatus("Ứng dụng chạy script không hỗ trợ HTTP request", ERROR)
+        return
+    end
+    if not loadSession() then
+        setStatus("Cần quyền đọc và lưu tệp để gắn key với thiết bị này", ERROR)
+        return
+    end
+    busy = true
+    verifyAttempt += 1
+    local thisAttempt = verifyAttempt
+    button.Text = "ĐANG KIỂM TRA..."
+    setStatus("Đang kiểm tra key VoidRift...")
+    task.delay(15, function()
+        if busy and verifyAttempt == thisAttempt then
+            verifyAttempt += 1
+            busy = false
+            button.Text = "CHECK KEY"
+            setStatus("Máy chủ key phản hồi quá lâu; hãy thử lại", ERROR)
+        end
+    end)
+    task.spawn(function()
+        local ok, result = pcall(function()
+            local response = send({
+                Url = VERIFY_URL, Method = "POST",
+                Headers = { ["Content-Type"] = "application/json" },
+                Body = HttpService:JSONEncode({ key = key, deviceId = deviceId }),
+            })
+            if type(response) ~= "table" then error("Phản hồi không hợp lệ") end
+            local code = tonumber(response.StatusCode or response.Status or 0) or 0
+            if code < 200 or code >= 300 then error("HTTP " .. tostring(code)) end
+            return HttpService:JSONDecode(response.Body or response.body or "{}")
+        end)
+        if thisAttempt ~= verifyAttempt or not gui.Parent then return end
+        busy = false
+        button.Text = "CHECK KEY"
+        if ok and type(result) == "table" and result.valid == true then
+            verified = true
+            if not saveSession(key) then
+                setStatus("Key đúng nhưng chưa lưu được trên thiết bị", ERROR)
+            end
+            keyBox.Text = ""
+            keyBox.PlaceholderText = "Key đã xác thực"
+            keyBox.Visible = false
+            button.Text = "MỞ CHỨC NĂNG"
+            setStatus("Chào mừng ae thành công vô scrip", RED_PALE)
+            notify("Chào mừng ae thành công vô scrip")
+            launchSource()
+        elseif ok and type(result) == "table" and result.reason == "device_bound" then
+            setStatus("Key này đã gắn với thiết bị khác", ERROR)
+        elseif ok then
+            setStatus("Key sai, hết hạn hoặc đã bị thu hồi", ERROR)
+        else
+            setStatus("Không kết nối được máy chủ key: " .. tostring(result), ERROR)
+        end
+    end)
+end
+connect(button.Activated, function() verify() end)
+connect(keyBox.FocusLost, function(enterPressed)
+    if enterPressed then verify() end
+end)
+task.defer(function()
+    if loadSession() and type(savedKey) == "string" and savedKey ~= "" then
+        verify(savedKey)
+    end
+end)
+
