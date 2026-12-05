@@ -279,6 +279,7 @@ local replacedImages = setmetatable({}, { __mode = "k" })
 local logoAssets = {}
 local watchedRoots = setmetatable({}, { __mode = "k" })
 local freshGuis = setmetatable({}, { __mode = "k" })
+local sourceGuiWindow = false
 local function logoContainers(root)
     local result, seen = {}, {}
     local function add(container)
@@ -318,6 +319,7 @@ local function looksLikeFloatingLogo(image)
     if image.Image == "" then return false end
     local root = image:FindFirstAncestorOfClass("ScreenGui")
     if not root or root == gui or root.Name == "RobloxGui" then return false end
+    if not (freshGuis[root] or watchedRoots[root]) then return false end
     local camera = workspace.CurrentCamera
     if not camera then return false end
     local view, size, pos = camera.ViewportSize, image.AbsoluteSize, image.AbsolutePosition
@@ -327,14 +329,12 @@ local function looksLikeFloatingLogo(image)
     end
     if pos.X < 0 or pos.X > view.X * 0.18 then return false end
     return (pos.Y >= view.Y * 0.88 and pos.Y <= view.Y) or
-        (pos.Y >= view.Y * 0.08 and pos.Y <= view.Y * 0.28 and
-         (freshGuis[root] or watchedRoots[root]))
+        (pos.Y >= view.Y * 0.08 and pos.Y <= view.Y * 0.28)
 end
 local function hideLogoIfPresent(image)
     if not image.Parent then return end
     if (image:IsA("ImageLabel") or image:IsA("ImageButton")) and
        (logoAssets[image.Image] or looksLikeFloatingLogo(image)) then
-        logoAssets[image.Image] = true
         replaceLogoImage(image)
     end
 end
@@ -667,7 +667,7 @@ local function watchNewGuis()
                 end
                 connect(container.DescendantAdded, function(child)
                     if child:IsA("ScreenGui") then
-                        freshGuis[child] = true
+                        if sourceGuiWindow then freshGuis[child] = true end
                         watchCandidate(child)
                         for _, delaySeconds in ipairs({ 0.2, 1 }) do
                             task.delay(delaySeconds, scanRootLogos, child)
@@ -709,6 +709,8 @@ local function launchSource()
             local run, compileError = loadstring(source)
             if not run then error(compileError or "Không biên dịch được mã gốc") end
             global.BachpreiumOriginalLoaded = sessionTag
+            sourceGuiWindow = true
+            task.delay(20, function() sourceGuiWindow = false end)
             run()
         end)
         if not ok then
