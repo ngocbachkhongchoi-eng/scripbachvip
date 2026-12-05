@@ -269,7 +269,7 @@ local function replaceBrand(value)
     result = result:gsub('color%s*=%s*"[^"]+"', 'color="#E22741"')
     result = result:gsub("color%s*=%s*'[^']+'", "color='#E22741'")
     if result:lower():find("tap the logo", 1, true) then
-        return "The menu starts hidden. Press Left Ctrl or Right Ctrl to open it."
+        return "The menu starts hidden. Press Ctrl or tap MENU to open it."
     end
     return result
 end
@@ -279,6 +279,8 @@ local replacedImages = setmetatable({}, { __mode = "k" })
 local logoAssets = {}
 local watchedRoots = setmetatable({}, { __mode = "k" })
 local freshGuis = setmetatable({}, { __mode = "k" })
+local floatingMenus = setmetatable({}, { __mode = "k" })
+local blankedShells = setmetatable({}, { __mode = "k" })
 local sourceGuiWindow = false
 local function logoContainers(root)
     local result, seen = {}, {}
@@ -319,11 +321,13 @@ local function looksLikeFloatingLogo(image)
     if image.Image == "" then return false end
     local root = image:FindFirstAncestorOfClass("ScreenGui")
     if not root or root == gui or root.Name == "RobloxGui" then return false end
-    if not (freshGuis[root] or watchedRoots[root]) then return false end
+    -- An icon hidden by an earlier loader may already exist when this runs.
+    if not (freshGuis[root] or watchedRoots[root]) and
+       image.ImageTransparency < 0.98 then return false end
     local camera = workspace.CurrentCamera
     if not camera then return false end
     local view, size, pos = camera.ViewportSize, image.AbsoluteSize, image.AbsolutePosition
-    if view.X <= 0 or view.Y <= 0 or size.X < 18 or size.Y < 18 or
+    if view.X <= 0 or view.Y <= 0 or size.X < 32 or size.Y < 32 or
        size.X > 90 or size.Y > 90 or math.abs(size.X - size.Y) > 18 then
         return false
     end
@@ -331,11 +335,70 @@ local function looksLikeFloatingLogo(image)
     return (pos.Y >= view.Y * 0.88 and pos.Y <= view.Y) or
         (pos.Y >= view.Y * 0.08 and pos.Y <= view.Y * 0.28)
 end
+local function blankLogoShell(object)
+    if blankedShells[object] then return end
+    blankedShells[object] = true
+    object.BackgroundTransparency = 1
+    connect(object:GetPropertyChangedSignal("BackgroundTransparency"), function()
+        if object.Parent and object.BackgroundTransparency ~= 1 then
+            object.BackgroundTransparency = 1
+        end
+    end)
+    if object:IsA("ImageLabel") or object:IsA("ImageButton") then
+        object.ImageTransparency = 1
+        connect(object:GetPropertyChangedSignal("ImageTransparency"), function()
+            if object.Parent and object.ImageTransparency ~= 1 then
+                object.ImageTransparency = 1
+            end
+        end)
+    end
+end
+local function decorateFloatingMenu(image)
+    local root = image:FindFirstAncestorOfClass("ScreenGui")
+    if not root or (floatingMenus[root] and floatingMenus[root].Parent) then return end
+    local shell = image
+    local node = image.Parent
+    for _ = 1, 3 do
+        if not node or not node:IsA("GuiObject") then break end
+        local size, pos = node.AbsoluteSize, node.AbsolutePosition
+        if size.X > 110 or size.Y > 110 or size.X < 32 or size.Y < 32 or
+           math.abs(pos.X - image.AbsolutePosition.X) > 22 or
+           math.abs(pos.Y - image.AbsolutePosition.Y) > 22 then break end
+        shell = node
+        node = node.Parent
+    end
+    node = image
+    while node and node:IsA("GuiObject") do
+        blankLogoShell(node)
+        if node == shell then break end
+        node = node.Parent
+    end
+    local existing = shell:FindFirstChild("BachpreiumMenuText", true)
+    if existing and existing:IsA("TextLabel") then
+        floatingMenus[root] = existing
+        return
+    end
+    local label = new("TextLabel", shell, {
+        Name = "BachpreiumMenuText", Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = RED_DARK, BackgroundTransparency = 0,
+        BorderSizePixel = 0, Text = "MENU", Font = Enum.Font.GothamBold,
+        TextSize = 11, TextColor3 = RED_PALE, TextScaled = false,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        Active = false, Selectable = false, ZIndex = shell.ZIndex + 2,
+    })
+    pcall(function() label.InputSink = Enum.InputSink.None end)
+    round(label, 8)
+    floatingMenus[root] = label
+end
 local function hideLogoIfPresent(image)
     if not image.Parent then return end
+    local floating = (image:IsA("ImageLabel") or image:IsA("ImageButton")) and
+        looksLikeFloatingLogo(image)
     if (image:IsA("ImageLabel") or image:IsA("ImageButton")) and
-       (logoAssets[image.Image] or looksLikeFloatingLogo(image)) then
+       (logoAssets[image.Image] or floating) then
         replaceLogoImage(image)
+        if floating then decorateFloatingMenu(image) end
     end
 end
 local logoScanRunning, logoScanPending = false, false
@@ -523,9 +586,11 @@ local function isPurple(color)
 end
 local function themeObject(object)
     if themed[object] then return end
-    if object.Name == "BachpreiumMenuLogo" or object.Name == "BachpreiumKeyTimer" or
+    if object.Name == "BachpreiumMenuLogo" or object.Name == "BachpreiumMenuText" or
+       object.Name == "BachpreiumKeyTimer" or
        object.Name == "BachpreiumCustomLogo" or
        object:FindFirstAncestor("BachpreiumMenuLogo") or
+       object:FindFirstAncestor("BachpreiumMenuText") or
        object:FindFirstAncestor("BachpreiumCustomLogo") then return end
     themed[object] = true
     local function paint()
