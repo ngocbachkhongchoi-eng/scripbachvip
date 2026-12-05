@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
 local CoreGui = game:GetService("CoreGui")
+local TeleportService = game:GetService("TeleportService")
 
 local player = Players.LocalPlayer
 if not player then return end
@@ -25,6 +26,7 @@ end
 local VERIFY_URL = "https://voidrift-keys.ngocbachkhongny.workers.dev/api/verify"
 local SESSION_FILE = "VoidRift_session.json" -- Reuse the same device and key as VoidRift.
 local SOURCE_ROOT = "https://raw.githubusercontent.com/teddyhubdev/diepvy/refs/heads/main/"
+local LOADER_URL = "https://raw.githubusercontent.com/ngocbachkhongchoi-eng/scripbachvip/main/Bachpreium.lua"
 local STEAL_AN_EGG_PLACE = 107778070777162
 local sourceFile = game.PlaceId == STEAL_AN_EGG_PLACE and "StealAnEgg.lua" or "BloxFruits.lua"
 
@@ -39,6 +41,8 @@ local PANEL = Color3.fromRGB(33, 8, 16)
 local MUTED = Color3.fromRGB(194, 151, 160)
 local ERROR = Color3.fromRGB(255, 122, 143)
 local RED_GRADIENT = ColorSequence.new(Color3.fromRGB(127, 23, 40), RED_DARK)
+local verifiedUntil
+local activeKey
 
 local function new(className, parent, props)
     local object = Instance.new(className)
@@ -106,13 +110,29 @@ round(topLine, 3)
 new("UIGradient", topLine, {
     Color = ColorSequence.new(RED_PALE, RED), Rotation = 10,
 })
+local keyLogo = new("Frame", card, {
+    Name = "BachpreiumKeyLogo", Position = UDim2.new(0, 24, 0, 36),
+    Size = UDim2.fromOffset(36, 36), BackgroundColor3 = RED_DARK,
+    BorderSizePixel = 0,
+})
+round(keyLogo, 10)
+new("UIStroke", keyLogo, { Color = RED, Thickness = 2 })
+new("UIGradient", keyLogo, {
+    Color = ColorSequence.new(Color3.fromRGB(177, 25, 48), Color3.fromRGB(30, 5, 13)),
+    Rotation = 115,
+})
+new("TextLabel", keyLogo, {
+    Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+    Text = "B", Font = Enum.Font.GothamBlack, TextSize = 25,
+    TextColor3 = RED_PALE,
+})
 local title = new("TextLabel", card, {
-    Position = UDim2.new(0, 24, 0, 38), Size = UDim2.new(1, -80, 0, 36),
+    Position = UDim2.new(0, 70, 0, 38), Size = UDim2.new(1, -126, 0, 36),
     BackgroundTransparency = 1, Text = "bachpreium", Font = Enum.Font.GothamBlack,
     TextSize = 28, TextColor3 = RED_PALE, TextXAlignment = Enum.TextXAlignment.Left,
 })
 local subtitle = new("TextLabel", card, {
-    Position = UDim2.new(0, 25, 0, 80), Size = UDim2.new(1, -50, 0, 25),
+    Position = UDim2.new(0, 70, 0, 80), Size = UDim2.new(1, -94, 0, 25),
     BackgroundTransparency = 1, Text = "STEAL AN EGG  /  BLOX FRUITS",
     Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = MUTED,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -166,6 +186,12 @@ local function showCard(visible)
         scale.Scale = 0.86
         tween(scale, 0.3, { Scale = 1 })
     end
+end
+local function hideGate()
+    shade.Visible = false
+    shadow.Visible = false
+    card.Visible = false
+    bubble.Visible = false
 end
 connect(close.Activated, function() showCard(false) end)
 connect(bubble.Activated, function() showCard(true) end)
@@ -245,18 +271,115 @@ end
 local function replaceBrand(value)
     if type(value) ~= "string" then return value end
     local result = value:gsub("[Tt][Ee][Dd][Dd][Yy][%s_%-]*[Hh][Uu][Bb]", "bachpreium")
-    return result:gsub("[Tt][Ee][Dd][Dd][Yy]", "bachpreium")
+    result = result:gsub("[Tt][Ee][Dd][Dd][Yy]", "bachpreium")
+    -- RichText font tags can retain purple even after TextColor3 changes.
+    return result:gsub("#(%x%x)(%x%x)(%x%x)", function(red, green, blue)
+        local r, g, b = tonumber(red, 16), tonumber(green, 16), tonumber(blue, 16)
+        if r and g and b and r > 65 and b > r * 0.85 and b > g * 1.2 then
+            return "#E22741"
+        end
+        return "#" .. red .. green .. blue
+    end)
+end
+local timerLabels = setmetatable({}, { __mode = "k" })
+local brandedRoots = setmetatable({}, { __mode = "k" })
+local function remainingText()
+    if verifiedUntil == -1 then return "KEY  VĨNH VIỄN" end
+    local seconds = math.max(0, math.floor((verifiedUntil or 0) - os.time()))
+    local days = math.floor(seconds / 86400)
+    local hours = math.floor(seconds % 86400 / 3600)
+    local minutes = math.floor(seconds % 3600 / 60)
+    local rest = seconds % 60
+    if days > 0 then
+        return string.format("KEY  %dd %02d:%02d:%02d", days, hours, minutes, rest)
+    end
+    return string.format("KEY  %02d:%02d:%02d", hours, minutes, rest)
+end
+local function addMenuBrand(label)
+    if not label:IsA("TextLabel") and not label:IsA("TextButton") then return end
+    local value = label.Text:lower()
+    if not value:find("bachpreium", 1, true) or
+       (not value:find("blox", 1, true) and not value:find("egg", 1, true)) then return end
+    local root = label:FindFirstAncestorOfClass("ScreenGui")
+    if not root or brandedRoots[root] then return end
+    brandedRoots[root] = true
+    local oldLogo = label:FindFirstChild("BachpreiumMenuLogo")
+    if oldLogo then oldLogo:Destroy() end
+    local oldTimer = label:FindFirstChild("BachpreiumKeyTimer")
+    if oldTimer then oldTimer:Destroy() end
+    local logo = new("Frame", label, {
+        Name = "BachpreiumMenuLogo", Position = UDim2.fromOffset(-27, 0),
+        Size = UDim2.fromOffset(22, 22), BackgroundColor3 = RED_DARK,
+        BorderSizePixel = 0, ZIndex = label.ZIndex + 1,
+    })
+    round(logo, 7)
+    new("UIStroke", logo, { Color = RED, Thickness = 1.5 })
+    new("UIGradient", logo, {
+        Color = ColorSequence.new(Color3.fromRGB(177, 25, 48), Color3.fromRGB(30, 5, 13)),
+        Rotation = 115,
+    })
+    new("TextLabel", logo, {
+        Name = "Letter", Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1, Text = "B", Font = Enum.Font.GothamBlack,
+        TextSize = 17, TextColor3 = RED_PALE, ZIndex = label.ZIndex + 2,
+    })
+    local timer = new("TextLabel", label, {
+        Name = "BachpreiumKeyTimer", AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -4, 0, 0), Size = UDim2.fromOffset(145, 22),
+        BackgroundColor3 = RED_DARK, BackgroundTransparency = 0.18,
+        BorderSizePixel = 0, Text = remainingText(), Font = Enum.Font.GothamBold,
+        TextSize = 11, TextColor3 = RED_PALE,
+        TextXAlignment = Enum.TextXAlignment.Center, ZIndex = label.ZIndex + 2,
+    })
+    round(timer, 6)
+    timerLabels[timer] = true
+end
+local function hideInfoTab(object)
+    local text = object.Text:gsub("<[^>]+>", "")
+    if text:gsub("^%s+", ""):gsub("%s+$", ""):lower() ~= "info" then return false end
+    local parent = object.Parent
+    local target = object
+    if parent and parent:IsA("GuiObject") and parent.AbsoluteSize.Y > 0 and
+       parent.AbsoluteSize.Y <= 50 then
+        target = parent
+    end
+    target.Visible = false
+    if not object:GetAttribute("BachpreiumInfoHidden") then
+        object:SetAttribute("BachpreiumInfoHidden", true)
+        connect(target:GetPropertyChangedSignal("Visible"), function()
+            if target.Visible then target.Visible = false end
+        end)
+    end
+    if target == object then
+        task.delay(0.2, function()
+            if parent and parent.Parent and parent:IsA("GuiObject") and
+               parent.AbsoluteSize.Y > 0 and parent.AbsoluteSize.Y <= 50 then
+                parent.Visible = false
+                if not parent:GetAttribute("BachpreiumInfoHidden") then
+                    parent:SetAttribute("BachpreiumInfoHidden", true)
+                    connect(parent:GetPropertyChangedSignal("Visible"), function()
+                        if parent.Visible then parent.Visible = false end
+                    end)
+                end
+            end
+        end)
+    end
+    return true
 end
 local themed = setmetatable({}, { __mode = "k" })
 local function themeObject(object)
     if themed[object] then return end
+    if object.Name == "BachpreiumMenuLogo" or object.Name == "BachpreiumKeyTimer" or
+       object:FindFirstAncestor("BachpreiumMenuLogo") then return end
     themed[object] = true
     local function paint()
       pcall(function()
         if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+            if hideInfoTab(object) then return end
             local changed = replaceBrand(object.Text)
             if object.Text ~= changed then object.Text = changed end
             if object.TextColor3 ~= RED_PALE then object.TextColor3 = RED_PALE end
+            addMenuBrand(object)
             if object:IsA("TextBox") then
                 local placeholder = replaceBrand(object.PlaceholderText)
                 if object.PlaceholderText ~= placeholder then object.PlaceholderText = placeholder end
@@ -274,7 +397,7 @@ local function themeObject(object)
             end
         end
         if object:IsA("ImageButton") or object:IsA("ImageLabel") then
-            if object.ImageColor3 ~= RED_PALE then object.ImageColor3 = RED_PALE end
+            if object.ImageColor3 ~= RED then object.ImageColor3 = RED end
         end
         if object:IsA("UIStroke") and object.Color ~= RED then object.Color = RED end
         if object:IsA("UIGradient") then
@@ -325,6 +448,45 @@ local function themeRoot(root)
         end
     end)
 end
+local candidateRoots = setmetatable({}, { __mode = "k" })
+local function watchCandidate(root)
+    if candidateRoots[root] or root == gui then return end
+    candidateRoots[root] = true
+    local function inspect(object)
+        if watchedRoots[root] or not root.Parent then return end
+        local name = object.Name:lower()
+        if name:find("teddy", 1, true) or name:find("bachpreium", 1, true) then
+            themeRoot(root)
+            return
+        end
+        if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+            local function inspectText()
+                if watchedRoots[root] then return end
+                local value = object.Text:lower()
+                if value:find("teddy", 1, true) or value:find("bachpreium", 1, true) then
+                    themeRoot(root)
+                end
+            end
+            inspectText()
+            if not watchedRoots[root] then
+                connect(object:GetPropertyChangedSignal("Text"), inspectText)
+            end
+        end
+    end
+    if root.Name:lower():find("teddy", 1, true) or
+       root.Name:lower():find("bachpreium", 1, true) then
+        themeRoot(root)
+        return
+    end
+    connect(root.DescendantAdded, inspect)
+    task.spawn(function()
+        for index, object in ipairs(root:GetDescendants()) do
+            inspect(object)
+            if watchedRoots[root] then break end
+            if index % 60 == 0 then task.wait() end
+        end
+    end)
+end
 local function watchNewGuis()
     local containers = { playerGui, CoreGui }
     if type(gethui) == "function" then
@@ -336,12 +498,11 @@ local function watchNewGuis()
         if not seen[container] then
             seen[container] = true
             pcall(function()
-                local original = {}
                 for _, child in ipairs(container:GetChildren()) do
-                    if child:IsA("ScreenGui") then original[child] = true end
+                    if child:IsA("ScreenGui") then watchCandidate(child) end
                 end
                 connect(container.DescendantAdded, function(child)
-                    if child:IsA("ScreenGui") and not original[child] then themeRoot(child) end
+                    if child:IsA("ScreenGui") then watchCandidate(child) end
                 end)
             end)
         end
@@ -355,30 +516,38 @@ local function setStatus(message, color)
     status.TextColor3 = color or MUTED
 end
 local function launchSource()
-    if sourceLoaded then return end
+    if sourceLoaded then
+        for root in pairs(brandedRoots) do
+            if root.Parent then root.Enabled = true end
+        end
+        return
+    end
     sourceLoaded = true
     watchNewGuis()
-    setStatus("Đã xác thực. Đang mở chức năng " .. sourceFile .. "...")
+    local sessionTag = tostring(game.JobId) .. ":" .. sourceFile
+    if global.BachpreiumOriginalLoaded == sessionTag then return end
     task.spawn(function()
         local ok, err = pcall(function()
             local source = game:HttpGet(SOURCE_ROOT .. sourceFile)
             if type(source) ~= "string" or #source < 100 then error("Không tải được mã gốc") end
             local run, compileError = loadstring(source)
             if not run then error(compileError or "Không biên dịch được mã gốc") end
+            global.BachpreiumOriginalLoaded = sessionTag
             run()
         end)
-        if ok then
-            setStatus("Chào mừng ae thành công vô scrip", RED_PALE)
-            notify("Chào mừng ae thành công vô scrip")
-            task.delay(1.2, function() if gui.Parent then showCard(false) end end)
-        else
+        if not ok then
+            if global.BachpreiumOriginalLoaded == sessionTag then
+                global.BachpreiumOriginalLoaded = nil
+            end
             sourceLoaded = false
+            showCard(true)
             setStatus("Mã gốc không mở được: " .. tostring(err), ERROR)
             button.Text = "THỬ MỞ LẠI"
             notify("Không mở được chức năng gốc")
         end
     end)
 end
+local startTimer
 local function verify(optionalKey)
     if busy then return end
     if verified then launchSource(); return end
@@ -426,7 +595,14 @@ local function verify(optionalKey)
         busy = false
         button.Text = "CHECK KEY"
         if ok and type(result) == "table" and result.valid == true then
+            local expiresAt = tonumber(result.expiresAt)
+            if not expiresAt then
+                setStatus("Máy chủ key không trả về thời hạn hợp lệ", ERROR)
+                return
+            end
             verified = true
+            activeKey = key
+            verifiedUntil = expiresAt
             if not saveSession(key) then
                 setStatus("Key đúng nhưng chưa lưu được trên thiết bị", ERROR)
             end
@@ -436,13 +612,65 @@ local function verify(optionalKey)
             button.Text = "MỞ CHỨC NĂNG"
             setStatus("Chào mừng ae thành công vô scrip", RED_PALE)
             notify("Chào mừng ae thành công vô scrip")
+            hideGate()
             launchSource()
+            startTimer()
         elseif ok and type(result) == "table" and result.reason == "device_bound" then
             setStatus("Key này đã gắn với thiết bị khác", ERROR)
         elseif ok then
             setStatus("Key sai, hết hạn hoặc đã bị thu hồi", ERROR)
         else
             setStatus("Không kết nối được máy chủ key: " .. tostring(result), ERROR)
+        end
+    end)
+end
+local timerStarted = false
+local function expiredKey()
+    if not verified then return end
+    verified = false
+    activeKey = nil
+    verifiedUntil = nil
+    saveSession("")
+    for root in pairs(brandedRoots) do
+        if root.Parent then root.Enabled = false end
+    end
+    keyBox.Visible = true
+    keyBox.Text = ""
+    keyBox.PlaceholderText = "Vui lòng nhập key ở đây"
+    button.Text = "CHECK KEY"
+    setStatus("Key đã hết hạn. Vui lòng nhập key mới.", ERROR)
+    showCard(true)
+    notify("Key Bachpreium đã hết hạn")
+
+    -- A protected source can keep background tasks alive. Rejoin when the
+    -- executor can queue this loader, so the old tasks stop and the red gate
+    -- appears again in the new game session.
+    local queue = type(queue_on_teleport) == "function" and queue_on_teleport or
+        (syn and type(syn.queue_on_teleport) == "function" and syn.queue_on_teleport)
+    if queue then
+        local queued = pcall(queue, 'loadstring(game:HttpGet("' .. LOADER_URL .. '"))()')
+        if queued then
+            local teleported = pcall(function() TeleportService:Teleport(game.PlaceId, player) end)
+            if teleported then return end
+        end
+    end
+    setStatus("Key hết hạn. Vào lại game để dừng hẳn chức năng cũ, rồi nhập key mới.", ERROR)
+end
+startTimer = function()
+    if timerStarted then return end
+    timerStarted = true
+    task.spawn(function()
+        while gui.Parent do
+            if verified then
+                local text = remainingText()
+                for label in pairs(timerLabels) do
+                    if label.Parent then label.Text = text end
+                end
+                if verifiedUntil and verifiedUntil ~= -1 and os.time() >= verifiedUntil then
+                    expiredKey()
+                end
+            end
+            task.wait(1)
         end
     end)
 end
