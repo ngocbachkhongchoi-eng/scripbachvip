@@ -56,39 +56,6 @@ end
 local function round(object, radius)
     new("UICorner", object, { CornerRadius = UDim.new(0, radius) })
 end
-local function makeLogo(parent, name, position, size, zIndex)
-    local base = new("Frame", parent, {
-        Name = name, Position = position, Size = size,
-        BackgroundColor3 = Color3.fromRGB(15, 5, 10), BorderSizePixel = 0,
-        ZIndex = zIndex or 2,
-    })
-    new("UICorner", base, { CornerRadius = UDim.new(1, 0) })
-    new("UIStroke", base, { Color = RED, Thickness = 2, Transparency = 0.05 })
-    new("UIGradient", base, {
-        Color = ColorSequence.new(Color3.fromRGB(76, 10, 23), Color3.fromRGB(13, 3, 9)),
-        Rotation = 120,
-    })
-    local diamond = new("Frame", base, {
-        Name = "Diamond", AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.58, 0.58),
-        Rotation = 45, BackgroundColor3 = RED, BorderSizePixel = 0,
-        ZIndex = base.ZIndex + 1,
-    })
-    round(diamond, 4)
-    new("UIGradient", diamond, {
-        Color = ColorSequence.new(Color3.fromRGB(255, 91, 102), Color3.fromRGB(174, 12, 39)),
-        Rotation = 90,
-    })
-    new("TextLabel", base, {
-        Name = "Monogram", AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62),
-        BackgroundTransparency = 1, Text = "B", TextScaled = true,
-        Font = Enum.Font.GothamBlack, TextColor3 = Color3.new(1, 1, 1),
-        TextStrokeColor3 = RED_DARK, TextStrokeTransparency = 0.55,
-        ZIndex = base.ZIndex + 2,
-    })
-    return base
-end
 local function tween(object, seconds, props)
     local animation = TweenService:Create(object,
         TweenInfo.new(seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props)
@@ -146,15 +113,13 @@ round(topLine, 3)
 new("UIGradient", topLine, {
     Color = ColorSequence.new(RED_PALE, RED), Rotation = 10,
 })
-makeLogo(card, "BachpreiumKeyLogo", UDim2.new(0, 24, 0, 36),
-    UDim2.fromOffset(36, 36), 2)
 local title = new("TextLabel", card, {
-    Position = UDim2.new(0, 70, 0, 38), Size = UDim2.new(1, -126, 0, 36),
+    Position = UDim2.new(0, 24, 0, 38), Size = UDim2.new(1, -80, 0, 36),
     BackgroundTransparency = 1, Text = "bachpreium", Font = Enum.Font.GothamBlack,
     TextSize = 28, TextColor3 = RED_PALE, TextXAlignment = Enum.TextXAlignment.Left,
 })
 local subtitle = new("TextLabel", card, {
-    Position = UDim2.new(0, 70, 0, 80), Size = UDim2.new(1, -94, 0, 25),
+    Position = UDim2.new(0, 25, 0, 80), Size = UDim2.new(1, -50, 0, 25),
     BackgroundTransparency = 1, Text = "BLOX FRUITS",
     Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = MUTED,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -190,9 +155,9 @@ local status = new("TextLabel", card, {
     TextYAlignment = Enum.TextYAlignment.Top,
 })
 local bubble = new("TextButton", gui, {
-    Name = "B", Position = UDim2.new(0, 22, 0.25, 0), Size = UDim2.fromOffset(49, 49),
-    BackgroundColor3 = RED_DARK, BorderSizePixel = 0, Text = "B",
-    Font = Enum.Font.GothamBlack, TextSize = 25, TextColor3 = RED_PALE,
+    Name = "OpenKey", Position = UDim2.new(0, 22, 0.25, 0), Size = UDim2.fromOffset(49, 49),
+    BackgroundColor3 = RED_DARK, BorderSizePixel = 0, Text = "KEY",
+    Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = RED_PALE,
     Visible = false, Active = true,
 })
 round(bubble, 25)
@@ -303,12 +268,17 @@ local function replaceBrand(value)
     end)
     result = result:gsub('color%s*=%s*"[^"]+"', 'color="#E22741"')
     result = result:gsub("color%s*=%s*'[^']+'", "color='#E22741'")
+    if result:lower():find("tap the logo", 1, true) then
+        return "The menu starts hidden. Press Left Ctrl or Right Ctrl to open it."
+    end
     return result
 end
 local timerLabels = setmetatable({}, { __mode = "k" })
 local brandedRoots = setmetatable({}, { __mode = "k" })
 local replacedImages = setmetatable({}, { __mode = "k" })
 local logoAssets = {}
+local watchedRoots = setmetatable({}, { __mode = "k" })
+local freshGuis = setmetatable({}, { __mode = "k" })
 local function logoContainers(root)
     local result, seen = {}, {}
     local function add(container)
@@ -332,28 +302,75 @@ local function replaceLogoImage(image)
     if image.AbsoluteSize.X > 90 or image.AbsoluteSize.Y > 90 then return end
     replacedImages[image] = true
     image.ImageTransparency = 1
+    image.BackgroundTransparency = 1
     connect(image:GetPropertyChangedSignal("ImageTransparency"), function()
         if image.Parent and image.ImageTransparency ~= 1 then image.ImageTransparency = 1 end
     end)
+    connect(image:GetPropertyChangedSignal("BackgroundTransparency"), function()
+        if image.Parent and image.BackgroundTransparency ~= 1 then
+            image.BackgroundTransparency = 1
+        end
+    end)
     local old = image:FindFirstChild("BachpreiumCustomLogo")
     if old then old:Destroy() end
-    makeLogo(image, "BachpreiumCustomLogo", UDim2.fromScale(0, 0),
-        UDim2.fromScale(1, 1), image.ZIndex + 1)
 end
+local function looksLikeFloatingLogo(image)
+    if image.Image == "" then return false end
+    local root = image:FindFirstAncestorOfClass("ScreenGui")
+    if not root or root == gui or root.Name == "RobloxGui" then return false end
+    local camera = workspace.CurrentCamera
+    if not camera then return false end
+    local view, size, pos = camera.ViewportSize, image.AbsoluteSize, image.AbsolutePosition
+    if view.X <= 0 or view.Y <= 0 or size.X < 18 or size.Y < 18 or
+       size.X > 90 or size.Y > 90 or math.abs(size.X - size.Y) > 18 then
+        return false
+    end
+    if pos.X < 0 or pos.X > view.X * 0.18 then return false end
+    return (pos.Y >= view.Y * 0.88 and pos.Y <= view.Y) or
+        (pos.Y >= view.Y * 0.08 and pos.Y <= view.Y * 0.28 and
+         (freshGuis[root] or watchedRoots[root]))
+end
+local function hideLogoIfPresent(image)
+    if not image.Parent then return end
+    if (image:IsA("ImageLabel") or image:IsA("ImageButton")) and
+       (logoAssets[image.Image] or looksLikeFloatingLogo(image)) then
+        logoAssets[image.Image] = true
+        replaceLogoImage(image)
+    end
+end
+local logoScanRunning, logoScanPending = false, false
 local function scanForMatchingLogos()
-    if not next(logoAssets) then return end
+    if logoScanRunning then
+        logoScanPending = true
+        return
+    end
+    logoScanRunning = true
     task.spawn(function()
-        for _, container in ipairs(logoContainers()) do
-            local ok, descendants = pcall(function() return container:GetDescendants() end)
-            if ok then
-                for index, image in ipairs(descendants) do
-                    if (image:IsA("ImageLabel") or image:IsA("ImageButton")) and
-                       logoAssets[image.Image] then
-                        replaceLogoImage(image)
+        repeat
+            logoScanPending = false
+            for _, container in ipairs(logoContainers()) do
+                local ok, descendants = pcall(function() return container:GetDescendants() end)
+                if ok then
+                    for index, image in ipairs(descendants) do
+                        if image:IsA("ImageLabel") or image:IsA("ImageButton") then
+                            hideLogoIfPresent(image)
+                        end
+                        if index % 70 == 0 then task.wait() end
                     end
-                    if index % 70 == 0 then task.wait() end
                 end
             end
+        until not logoScanPending
+        logoScanRunning = false
+    end)
+end
+local function scanRootLogos(root)
+    if not root.Parent then return end
+    task.spawn(function()
+        for index, image in ipairs(root:GetDescendants()) do
+            if image:IsA("ImageLabel") or image:IsA("ImageButton") then
+                hideLogoIfPresent(image)
+            end
+            if index % 70 == 0 then task.wait() end
         end
     end)
 end
@@ -430,8 +447,6 @@ local function addMenuBrand(label)
     if oldLogo then oldLogo:Destroy() end
     local oldTimer = label:FindFirstChild("BachpreiumKeyTimer")
     if oldTimer then oldTimer:Destroy() end
-    makeLogo(label, "BachpreiumMenuLogo", UDim2.fromOffset(-27, 0),
-        UDim2.fromOffset(22, 22), label.ZIndex + 1)
     local timer = new("TextLabel", label, {
         Name = "BachpreiumKeyTimer", AnchorPoint = Vector2.new(1, 0),
         Position = UDim2.new(1, -4, 0, 0), Size = UDim2.fromOffset(145, 22),
@@ -501,6 +516,11 @@ local function hideInfoTab(object)
     return true
 end
 local themed = setmetatable({}, { __mode = "k" })
+local accentBackground = setmetatable({}, { __mode = "k" })
+local function isPurple(color)
+    return color.R > 0.2 and color.B > 0.35 and
+        color.B > color.G * 1.3 and color.R > color.G * 1.1
+end
 local function themeObject(object)
     if themed[object] then return end
     if object.Name == "BachpreiumMenuLogo" or object.Name == "BachpreiumKeyTimer" or
@@ -524,15 +544,16 @@ local function themeObject(object)
                 if object.PlaceholderColor3 ~= MUTED then object.PlaceholderColor3 = MUTED end
             end
         end
-        if object:IsA("TextButton") or object:IsA("ImageButton") then
-            if object.BackgroundTransparency < 0.96 and object.BackgroundColor3 ~= RED_DARK then
-                object.BackgroundColor3 = RED_DARK
-            end
-        elseif object:IsA("Frame") or object:IsA("ScrollingFrame") or
-               object:IsA("TextBox") or object:IsA("CanvasGroup") then
-            if object.BackgroundTransparency < 0.96 and object.BackgroundColor3 ~= PANEL then
-                object.BackgroundColor3 = PANEL
-            end
+        if object:IsA("GuiObject") then
+            local current = object.BackgroundColor3
+            local accent = isPurple(current) or
+                (accentBackground[object] and current == RED)
+            accentBackground[object] = accent
+            local base = (object:IsA("TextButton") or object:IsA("ImageButton"))
+                and RED_DARK or PANEL
+            local wanted = accent and RED or base
+            if current ~= wanted then object.BackgroundColor3 = wanted end
+            if object.BorderColor3 ~= RED then object.BorderColor3 = RED end
         end
         if object:IsA("ImageButton") or object:IsA("ImageLabel") then
             if logoAssets[object.Image] then
@@ -564,6 +585,8 @@ local function themeObject(object)
     pcall(function()
         if object:IsA("GuiObject") then
             connect(object:GetPropertyChangedSignal("BackgroundColor3"), repaint)
+            connect(object:GetPropertyChangedSignal("BackgroundTransparency"), repaint)
+            connect(object:GetPropertyChangedSignal("BorderColor3"), repaint)
         end
         if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
             connect(object:GetPropertyChangedSignal("Text"), repaint)
@@ -578,7 +601,6 @@ local function themeObject(object)
         end
     end)
 end
-local watchedRoots = setmetatable({}, { __mode = "k" })
 local function themeRoot(root)
     if watchedRoots[root] or root == gui then return end
     watchedRoots[root] = true
@@ -644,7 +666,16 @@ local function watchNewGuis()
                     if child:IsA("ScreenGui") then watchCandidate(child) end
                 end
                 connect(container.DescendantAdded, function(child)
-                    if child:IsA("ScreenGui") then watchCandidate(child) end
+                    if child:IsA("ScreenGui") then
+                        freshGuis[child] = true
+                        watchCandidate(child)
+                        for _, delaySeconds in ipairs({ 0.2, 1 }) do
+                            task.delay(delaySeconds, scanRootLogos, child)
+                        end
+                    elseif child:IsA("ImageLabel") or child:IsA("ImageButton") then
+                        task.defer(hideLogoIfPresent, child)
+                        task.delay(0.15, hideLogoIfPresent, child)
+                    end
                 end)
             end)
         end
@@ -666,6 +697,9 @@ local function launchSource()
     end
     sourceLoaded = true
     watchNewGuis()
+    for _, delaySeconds in ipairs({ 0.2, 1, 3, 6 }) do
+        task.delay(delaySeconds, scanForMatchingLogos)
+    end
     local sessionTag = tostring(game.JobId) .. ":" .. sourceFile
     if global.BachpreiumOriginalLoaded == sessionTag then return end
     task.spawn(function()
