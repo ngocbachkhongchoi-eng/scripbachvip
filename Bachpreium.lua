@@ -294,18 +294,21 @@ local function replaceBrand(value)
     local result = value:gsub("[Tt][Ee][Dd][Dd][Yy][%s_%-]*[Hh][Uu][Bb]", "bachpreium")
     result = result:gsub("[Tt][Ee][Dd][Dd][Yy]", "bachpreium")
     -- RichText font tags can retain purple even after TextColor3 changes.
-    return result:gsub("#(%x%x)(%x%x)(%x%x)", function(red, green, blue)
+    result = result:gsub("#(%x%x)(%x%x)(%x%x)", function(red, green, blue)
         local r, g, b = tonumber(red, 16), tonumber(green, 16), tonumber(blue, 16)
         if r and g and b and r > 65 and b > r * 0.85 and b > g * 1.2 then
             return "#E22741"
         end
         return "#" .. red .. green .. blue
     end)
+    result = result:gsub('color%s*=%s*"[^"]+"', 'color="#E22741"')
+    result = result:gsub("color%s*=%s*'[^']+'", "color='#E22741'")
+    return result
 end
 local timerLabels = setmetatable({}, { __mode = "k" })
 local brandedRoots = setmetatable({}, { __mode = "k" })
 local replacedImages = setmetatable({}, { __mode = "k" })
-local sourceLogoAsset
+local logoAssets = {}
 local function logoContainers(root)
     local result, seen = {}, {}
     local function add(container)
@@ -338,14 +341,14 @@ local function replaceLogoImage(image)
         UDim2.fromScale(1, 1), image.ZIndex + 1)
 end
 local function scanForMatchingLogos()
-    if not sourceLogoAsset then return end
+    if not next(logoAssets) then return end
     task.spawn(function()
         for _, container in ipairs(logoContainers()) do
             local ok, descendants = pcall(function() return container:GetDescendants() end)
             if ok then
                 for index, image in ipairs(descendants) do
                     if (image:IsA("ImageLabel") or image:IsA("ImageButton")) and
-                       image.Image == sourceLogoAsset then
+                       logoAssets[image.Image] then
                         replaceLogoImage(image)
                     end
                     if index % 70 == 0 then task.wait() end
@@ -355,10 +358,9 @@ local function scanForMatchingLogos()
     end)
 end
 local function findOriginalLogo(root, titleLabel)
-    if sourceLogoAsset then return true end
     local titlePosition = titleLabel.AbsolutePosition
     local best, bestScore
-    for _, container in ipairs(logoContainers(root)) do
+    for _, container in ipairs(logoContainers(titleLabel.Parent or root)) do
         local ok, descendants = pcall(function() return container:GetDescendants() end)
         if ok then
             for index, object in ipairs(descendants) do
@@ -376,13 +378,33 @@ local function findOriginalLogo(root, titleLabel)
                 if index % 70 == 0 then task.wait() end
             end
         end
+        if bestScore and bestScore < 5 then break end
     end
     if not best then return false end
-    sourceLogoAsset = best.Image
+    local newlyFound = not logoAssets[best.Image]
+    logoAssets[best.Image] = true
+    replaceLogoImage(best)
     local fallback = titleLabel:FindFirstChild("BachpreiumMenuLogo")
     if fallback then fallback:Destroy() end
-    scanForMatchingLogos()
+    if newlyFound then scanForMatchingLogos() end
     return true
+end
+local notificationLogoScans = setmetatable({}, { __mode = "k" })
+local function scanNotificationLogo(label)
+    if notificationLogoScans[label] then return end
+    local plain = label.Text:gsub("<[^>]+>", ""):lower()
+    if not plain:find("bachpreium notification", 1, true) then return end
+    local root = label:FindFirstAncestorOfClass("ScreenGui")
+    if not root then return end
+    notificationLogoScans[label] = true
+    task.defer(function()
+        if label.Parent then findOriginalLogo(root, label) end
+    end)
+    for _, delaySeconds in ipairs({ 0.05, 0.2, 0.8, 2 }) do
+        task.delay(delaySeconds, function()
+            if label.Parent then findOriginalLogo(root, label) end
+        end)
+    end
 end
 local function remainingText()
     if verifiedUntil == -1 then return "KEY  VĨNH VIỄN" end
@@ -422,7 +444,7 @@ local function addMenuBrand(label)
     timerLabels[timer] = true
     for _, delaySeconds in ipairs({ 0.2, 0.8, 2 }) do
         task.delay(delaySeconds, function()
-            if label.Parent and not sourceLogoAsset then findOriginalLogo(root, label) end
+            if label.Parent then findOriginalLogo(root, label) end
         end)
     end
 end
@@ -493,7 +515,9 @@ local function themeObject(object)
             local changed = replaceBrand(object.Text)
             if object.Text ~= changed then object.Text = changed end
             if object.TextColor3 ~= RED_PALE then object.TextColor3 = RED_PALE end
+            if object.TextStrokeColor3 ~= RED_DARK then object.TextStrokeColor3 = RED_DARK end
             addMenuBrand(object)
+            scanNotificationLogo(object)
             if object:IsA("TextBox") then
                 local placeholder = replaceBrand(object.PlaceholderText)
                 if object.PlaceholderText ~= placeholder then object.PlaceholderText = placeholder end
@@ -511,7 +535,7 @@ local function themeObject(object)
             end
         end
         if object:IsA("ImageButton") or object:IsA("ImageLabel") then
-            if sourceLogoAsset and object.Image == sourceLogoAsset then
+            if logoAssets[object.Image] then
                 replaceLogoImage(object)
             end
             if object.ImageColor3 ~= RED then object.ImageColor3 = RED end
@@ -544,6 +568,7 @@ local function themeObject(object)
         if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
             connect(object:GetPropertyChangedSignal("Text"), repaint)
             connect(object:GetPropertyChangedSignal("TextColor3"), repaint)
+            connect(object:GetPropertyChangedSignal("TextStrokeColor3"), repaint)
         end
         if object:IsA("UIStroke") or object:IsA("UIGradient") then
             connect(object:GetPropertyChangedSignal("Color"), repaint)
