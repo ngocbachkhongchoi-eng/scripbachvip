@@ -426,34 +426,54 @@ local function addMenuBrand(label)
         end)
     end
 end
-local function hideInfoTab(object)
-    local text = object.Text:gsub("<[^>]+>", "")
-    if text:gsub("^%s+", ""):gsub("%s+$", ""):lower() ~= "info" then return false end
-    local parent = object.Parent
+local hiddenInfo = setmetatable({}, { __mode = "k" })
+local function hideInfoRow(object)
     local target = object
-    if parent and parent:IsA("GuiObject") and parent.AbsoluteSize.Y > 0 and
-       parent.AbsoluteSize.Y <= 50 then
-        target = parent
+    local ancestor = object.Parent
+    for _ = 1, 4 do
+        if not ancestor or ancestor:IsA("ScreenGui") then break end
+        if ancestor:IsA("GuiButton") then
+            target = ancestor
+            break
+        end
+        if ancestor:IsA("GuiObject") then
+            local height = ancestor.AbsoluteSize.Y
+            if height > 0 and height <= 65 and ancestor.AbsoluteSize.X <= 700 then
+                target = ancestor
+            elseif height > 65 then
+                break
+            end
+        end
+        ancestor = ancestor.Parent
     end
+    if hiddenInfo[target] then return target end
+    hiddenInfo[target] = true
     target.Visible = false
-    if not object:GetAttribute("BachpreiumInfoHidden") then
-        object:SetAttribute("BachpreiumInfoHidden", true)
-        connect(target:GetPropertyChangedSignal("Visible"), function()
-            if target.Visible then target.Visible = false end
-        end)
-    end
-    if target == object then
-        task.delay(0.2, function()
-            if parent and parent.Parent and parent:IsA("GuiObject") and
-               parent.AbsoluteSize.Y > 0 and parent.AbsoluteSize.Y <= 50 then
-                parent.Visible = false
-                if not parent:GetAttribute("BachpreiumInfoHidden") then
-                    parent:SetAttribute("BachpreiumInfoHidden", true)
-                    connect(parent:GetPropertyChangedSignal("Visible"), function()
-                        if parent.Visible then parent.Visible = false end
-                    end)
+    if target ~= object or object:IsA("GuiButton") then
+        target.Size = UDim2.fromOffset(0, 0)
+        connect(target:GetPropertyChangedSignal("Size"), function()
+            if target.Parent then
+                local size = target.Size
+                if size.X.Scale ~= 0 or size.X.Offset ~= 0 or
+                   size.Y.Scale ~= 0 or size.Y.Offset ~= 0 then
+                    target.Size = UDim2.fromOffset(0, 0)
                 end
             end
+        end)
+    end
+    connect(target:GetPropertyChangedSignal("Visible"), function()
+        if target.Visible then target.Visible = false end
+    end)
+    return target
+end
+local function hideInfoTab(object)
+    local text = object.Text:gsub("<[^>]+>", "")
+    text = text:gsub("^%s+", ""):gsub("%s+$", ""):lower()
+    if text ~= "info" and not text:find("^copy discord") then return false end
+    local target = hideInfoRow(object)
+    if target == object then
+        task.delay(0.25, function()
+            if object.Parent then hideInfoRow(object) end
         end)
     end
     return true
