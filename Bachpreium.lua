@@ -50,6 +50,7 @@ local RED_GRADIENT = ColorSequence.new(Color3.fromRGB(127, 23, 40), RED_DARK)
 local verifiedUntil
 local activeKey
 local translateStatic
+local sourceTextState
 
 local function new(className, parent, props)
     local object = Instance.new(className)
@@ -112,6 +113,14 @@ end
 pcall(function() gui.Parent = gateContainer end)
 global.BachpreiumCleanup = function()
     for _, connection in ipairs(connections) do pcall(function() connection:Disconnect() end) end
+    if sourceTextState then
+        for object, state in pairs(sourceTextState) do
+            if object.Parent and type(state) == "table" and type(state.original) == "string" and
+               (object:IsA("TextLabel") or object:IsA("TextButton")) then
+                pcall(function() object.Text = state.original end)
+            end
+        end
+    end
     if gui and gui.Parent then gui:Destroy() end
 end
 local shade = new("Frame", gui, {
@@ -368,10 +377,6 @@ local translations = {
         en = "Invalid, expired or revoked key",
         th = "คีย์ไม่ถูกต้อง หมดอายุ หรือถูกเพิกถอน",
     },
-    ["Đang thay logo cũ bằng logo B..."] = {
-        en = "Replacing the old logo with B...",
-        th = "กำลังเปลี่ยนโลโก้เดิมเป็น B...",
-    },
     ["Key đã hết hạn. Vui lòng nhập key mới."] = {
         en = "Key expired. Please enter a new key.",
         th = "คีย์หมดอายุ กรุณากรอกคีย์ใหม่",
@@ -397,6 +402,10 @@ local translations = {
     },
     ["Key Bachpreium đã hết hạn"] = {
         en = "Bachpreium key expired", th = "คีย์ Bachpreium หมดอายุ",
+    },
+    ["Menu chưa tự mở; chạm logo B để mở."] = {
+        en = "Menu did not open automatically. Tap the B logo.",
+        th = "เมนูไม่เปิดอัตโนมัติ แตะโลโก้ B",
     },
     ["Key hết hạn. Vào lại game để dừng hẳn chức năng cũ, rồi nhập key mới."] = {
         en = "Key expired. Rejoin to stop old features, then enter a new key.",
@@ -428,6 +437,34 @@ local translations = {
     },
     ["Start Farm"] = { vi = "Bắt đầu farm", th = "เริ่มฟาร์ม" },
     ["Mastery Farm"] = { vi = "Farm thông thạo", th = "ฟาร์มความชำนาญ" },
+    ["Upgrade Fruit"] = { vi = "Nâng cấp trái", th = "อัปเกรดผลปีศาจ" },
+    ["Stack Farm"] = { vi = "Gom quái", th = "รวมมอนสเตอร์" },
+    ["Other Farm"] = { vi = "Farm khác", th = "ฟาร์มอื่น" },
+    ["Sub Farm"] = { vi = "Farm phụ", th = "ฟาร์มเสริม" },
+    ["Sea Events"] = { vi = "Sự kiện biển", th = "กิจกรรมทะเล" },
+    ["Mirage & Upgrade"] = { vi = "Đảo ảo & nâng cấp", th = "เกาะลวงตาและอัปเกรด" },
+    ["Dragon Dojo"] = { vi = "Võ đường Rồng", th = "สำนักมังกร" },
+    ["Fishing"] = { vi = "Câu cá", th = "ตกปลา" },
+    ["Fighting Style"] = { vi = "Võ thuật", th = "วิชาต่อสู้" },
+    ["Items Farm"] = { vi = "Farm vật phẩm", th = "ฟาร์มไอเทม" },
+    ["Mirage & Race V4"] = { vi = "Đảo ảo & tộc V4", th = "เกาะลวงตาและเผ่า V4" },
+    ["Auto Farm Level"] = { vi = "Tự farm cấp", th = "ฟาร์มเลเวลอัตโนมัติ" },
+    ["Auto Travel Dressrosa"] = { vi = "Tự đến Dressrosa", th = "ไป Dressrosa อัตโนมัติ" },
+    ["Auto Zou Quest"] = { vi = "Tự làm nhiệm vụ Zou", th = "ทำเควส Zou อัตโนมัติ" },
+    ["Auto Farm Near"] = { vi = "Tự farm gần", th = "ฟาร์มใกล้ตัวอัตโนมัติ" },
+    ["Auto Factory Raid"] = { vi = "Tự đánh nhà máy", th = "บุกโรงงานอัตโนมัติ" },
+    ["Auto Farm Fishing"] = { vi = "Tự câu cá", th = "ตกปลาอัตโนมัติ" },
+    ["Tyrant of the Skies"] = { vi = "Bạo chúa bầu trời", th = "จ้าวเวหา" },
+    ["Auto Farm Mob"] = { vi = "Tự farm quái", th = "ฟาร์มมอนสเตอร์อัตโนมัติ" },
+    ["Auto Farm Chest"] = { vi = "Tự farm rương", th = "ฟาร์มหีบอัตโนมัติ" },
+    ["Auto Farm Boss"] = { vi = "Tự farm boss", th = "ฟาร์มบอสอัตโนมัติ" },
+    ["Auto Farm Mastery"] = { vi = "Tự farm thông thạo", th = "ฟาร์มความชำนาญอัตโนมัติ" },
+    ["Auto Farm Bones"] = { vi = "Tự farm xương", th = "ฟาร์มกระดูกอัตโนมัติ" },
+    ["Auto Fishing"] = { vi = "Tự câu cá", th = "ตกปลาอัตโนมัติ" },
+    ["Race Upgrade"] = { vi = "Nâng cấp tộc", th = "อัปเกรดเผ่า" },
+    ["Fruit Features"] = { vi = "Chức năng trái", th = "ฟังก์ชันผลปีศาจ" },
+    ["Teleport"] = { vi = "Dịch chuyển", th = "วาร์ป" },
+    ["Raids"] = { vi = "Đột kích", th = "เรด" },
 }
 local canonicalText = {}
 for original, variants in pairs(translations) do
@@ -458,6 +495,76 @@ translateStatic = function(value)
         end
     end
     return value
+end
+local menuNouns = {
+    Quest = { vi = "nhiệm vụ", th = "เควส" },
+    Boss = { vi = "boss", th = "บอส" },
+    Mob = { vi = "quái", th = "มอนสเตอร์" },
+    Mobs = { vi = "quái", th = "มอนสเตอร์" },
+    Fruit = { vi = "trái", th = "ผลปีศาจ" },
+    Chest = { vi = "rương", th = "หีบ" },
+    Server = { vi = "máy chủ", th = "เซิร์ฟเวอร์" },
+    Skill = { vi = "kỹ năng", th = "สกิล" },
+    Sword = { vi = "kiếm", th = "ดาบ" },
+    Gun = { vi = "súng", th = "ปืน" },
+    Material = { vi = "nguyên liệu", th = "วัตถุดิบ" },
+    Level = { vi = "cấp", th = "เลเวล" },
+    Mastery = { vi = "thông thạo", th = "ความชำนาญ" },
+    Fishing = { vi = "câu cá", th = "ตกปลา" },
+    Raid = { vi = "đột kích", th = "เรด" },
+    Aura = { vi = "aura", th = "ออร่า" },
+}
+local menuPatterns = {
+    { "^Auto Farm (.+)$", "Tự farm %s", "ฟาร์ม %s อัตโนมัติ" },
+    { "^Auto Quest (.+)$", "Tự làm nhiệm vụ %s", "ทำเควส %s อัตโนมัติ" },
+    { "^Auto (.+)$", "Tự động %s", "%s อัตโนมัติ" },
+    { "^Select (.+)$", "Chọn %s", "เลือก %s" },
+    { "^Farm (.+)$", "Farm %s", "ฟาร์ม %s" },
+    { "^Teleport to (.+)$", "Đến %s", "วาร์ปไป %s" },
+    { "^Teleport (.+)$", "Dịch chuyển %s", "วาร์ป %s" },
+    { "^Buy (.+)$", "Mua %s", "ซื้อ %s" },
+    { "^Bring (.+)$", "Gom %s", "รวม %s" },
+    { "^Find (.+)$", "Tìm %s", "หา %s" },
+    { "^Start (.+)$", "Bắt đầu %s", "เริ่ม %s" },
+    { "^Ignore Attack (.+)$", "Bỏ qua đòn %s", "หลบการโจมตี %s" },
+}
+local function translateMenuText(value)
+    local variants = translations[value]
+    local exact = variants and (variants[language] or value) or value
+    if exact ~= value or language == "en" or #value > 100 or
+       value:find("<", 1, true) then return exact end
+    local function translateTerms(words)
+        for english, variants in pairs(menuNouns) do
+            words = words:gsub("%f[%a]" .. english .. "%f[%A]", variants[language])
+        end
+        return words
+    end
+    for _, rule in ipairs(menuPatterns) do
+        local suffix = value:match(rule[1])
+        if suffix then
+            return string.format(language == "vi" and rule[2] or rule[3],
+                translateTerms(suffix))
+        end
+    end
+    return value
+end
+sourceTextState = global.BachpreiumTextState
+if type(sourceTextState) ~= "table" then
+    sourceTextState = setmetatable({}, { __mode = "k" })
+    global.BachpreiumTextState = sourceTextState
+end
+local function renderSourceText(object)
+    local state = sourceTextState[object]
+    local current = object.Text
+    if not state then
+        state = { original = current }
+        sourceTextState[object] = state
+    elseif current ~= state.rendered and current ~= state.original then
+        state.original = current
+    end
+    local rendered = translateMenuText(replaceBrand(state.original))
+    state.rendered = rendered
+    if current ~= rendered then object.Text = rendered end
 end
 local languageWidgets = setmetatable({}, { __mode = "k" })
 local setLanguage
@@ -777,8 +884,9 @@ local function remainingText()
     end
     return string.format("KEY  %02d:%02d:%02d", hours, minutes, rest)
 end
-local function sourceTitleVisible(root, label)
-    if not root.Parent or not root.Enabled or not label.Parent or shade.Visible then return false end
+local function sourceTitleRendered(root, label)
+    if not root.Parent or not root.Enabled or not label.Parent or
+       label.TextTransparency >= 0.95 then return false end
     local node = label
     while node and node ~= root do
         if node:IsA("GuiObject") and not node.Visible then return false end
@@ -790,6 +898,9 @@ local function sourceTitleVisible(root, label)
     local position, size, view = label.AbsolutePosition, label.AbsoluteSize, camera.ViewportSize
     return size.X >= 120 and position.X >= -size.X and position.Y >= -size.Y and
         position.X < view.X and position.Y < view.Y
+end
+local function sourceTitleVisible(root, label)
+    return not shade.Visible and sourceTitleRendered(root, label)
 end
 local function createLanguageSettings(root, label)
     if languageWidgets[root] then return end
@@ -838,8 +949,9 @@ local function createLanguageSettings(root, label)
         choices[code] = choice
         connect(choice.Activated, function() if setLanguage then setLanguage(code) end end)
     end
-    languageWidgets[root] = { toggle = toggle, panel = panel,
+    local widget = { toggle = toggle, panel = panel,
         heading = heading, choices = choices }
+    languageWidgets[root] = widget
     connect(toggle.Activated, function() panel.Visible = not panel.Visible end)
     connect(closeSettings.Activated, function() panel.Visible = false end)
     task.spawn(function()
@@ -862,7 +974,7 @@ local function createLanguageSettings(root, label)
         end
         toggle:Destroy()
         panel:Destroy()
-        languageWidgets[root] = nil
+        if languageWidgets[root] == widget then languageWidgets[root] = nil end
     end)
 end
 local function addMenuBrand(label)
@@ -872,8 +984,18 @@ local function addMenuBrand(label)
        not value:find("bachpreium", 1, true) or
        not value:find("blox", 1, true) then return end
     local root = label:FindFirstAncestorOfClass("ScreenGui")
-    if not root or brandedRoots[root] then return end
-    brandedRoots[root] = true
+    if not root then return end
+    local previous = brandedRoots[root]
+    if previous and previous.Parent then return end
+    if previous then
+        local widget = languageWidgets[root]
+        if widget then
+            widget.toggle:Destroy()
+            widget.panel:Destroy()
+            languageWidgets[root] = nil
+        end
+    end
+    brandedRoots[root] = label
     local foundLogo = replaceLogoNearLabel(label)
     local oldLogo = label:FindFirstChild("BachpreiumMenuLogo")
     if oldLogo then oldLogo:Destroy() end
@@ -973,8 +1095,7 @@ local function themeObject(object)
       pcall(function()
         if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
             if hideInfoTab(object) then return end
-            local changed = translateStatic(replaceBrand(object.Text))
-            if object.Text ~= changed then object.Text = changed end
+            if not object:IsA("TextBox") then renderSourceText(object) end
             if object.TextColor3 ~= RED_PALE then object.TextColor3 = RED_PALE end
             if object.TextStrokeColor3 ~= RED_DARK then object.TextStrokeColor3 = RED_DARK end
             addMenuBrand(object)
@@ -1065,8 +1186,8 @@ setLanguage = function(code)
         for object in pairs(themed) do
             if revision ~= languageRevision or not gui.Parent then return end
             if object.Parent and (object:IsA("TextLabel") or
-                object:IsA("TextButton") or object:IsA("TextBox")) then
-                pcall(function() object.Text = translateStatic(replaceBrand(object.Text)) end)
+                object:IsA("TextButton")) then
+                pcall(renderSourceText, object)
             end
             count += 1
             if count % 40 == 0 then task.wait() end
@@ -1210,8 +1331,50 @@ local function setStatus(message, color)
     status.Text = translateStatic(message)
     status.TextColor3 = color or MUTED
 end
+local loadingEpoch, loadingPercent, loadingGoal = 0, 0, 0
+local function progressText(value)
+    if language == "en" then return string.format("Loading %d%%", value) end
+    if language == "th" then return string.format("กำลังโหลด %d%%", value) end
+    return string.format("Đang tải %d%%", value)
+end
+local function stopLoading()
+    loadingEpoch += 1
+    loadingGoal = 0
+end
+local function beginLoading()
+    stopLoading()
+    local epoch = loadingEpoch
+    loadingPercent, loadingGoal = 1, 25
+    setStatus(progressText(loadingPercent), RED_PALE)
+    task.spawn(function()
+        while gui.Parent and verified and epoch == loadingEpoch and loadingPercent < 100 do
+            if loadingPercent < loadingGoal then
+                loadingPercent += 1
+                setStatus(progressText(loadingPercent), RED_PALE)
+            end
+            task.wait(0.035)
+        end
+    end)
+end
+local function advanceLoading(target)
+    loadingGoal = math.max(loadingGoal, target)
+end
+local function completeLoading(callback)
+    local epoch = loadingEpoch
+    advanceLoading(100)
+    task.spawn(function()
+        while gui.Parent and verified and epoch == loadingEpoch and loadingPercent < 100 do
+            task.wait(0.04)
+        end
+        if gui.Parent and verified and epoch == loadingEpoch and loadingPercent == 100 then
+            task.wait(0.15)
+            if gui.Parent and verified and epoch == loadingEpoch then callback() end
+        end
+    end)
+end
 local function launchSource()
     if sourceLoaded then
+        advanceLoading(90)
         for root in pairs(brandedRoots) do
             if root.Parent then root.Enabled = true end
         end
@@ -1227,6 +1390,7 @@ local function launchSource()
     end
     if global.BachpreiumOriginalLoaded == sessionTag then
         priorSourceInSession = true
+        advanceLoading(90)
         scanForMatchingLogos()
         return
     end
@@ -1234,6 +1398,7 @@ local function launchSource()
         if gui.Parent and sourceLoaded and sourceAttempt == thisSourceAttempt and not fetched then
             sourceAttempt += 1
             sourceLoaded = false
+            stopLoading()
             button.Visible = true
             button.Text = translateStatic("THỬ TẢI LẠI")
             setStatus("Tải mã gốc quá lâu. Bấm thử tải lại.", ERROR)
@@ -1244,15 +1409,19 @@ local function launchSource()
             local source = game:HttpGet(SOURCE_ROOT .. sourceFile)
             if thisSourceAttempt ~= sourceAttempt then return end
             fetched = true
+            advanceLoading(55)
             if type(source) ~= "string" or #source < 100 then error("Không tải được mã gốc") end
             local run, compileError = loadstring(source)
             if not run then error(compileError or "Không biên dịch được mã gốc") end
+            advanceLoading(75)
             global.BachpreiumOriginalLoaded = sessionTag
             sourceGuiWindow = true
+            advanceLoading(90)
             task.delay(20, function()
                 if thisSourceAttempt == sourceAttempt then sourceGuiWindow = false end
             end)
             run()
+            advanceLoading(95)
             task.delay(3, function()
                 if thisSourceAttempt == sourceAttempt then sourceGuiWindow = false end
             end)
@@ -1263,6 +1432,7 @@ local function launchSource()
             end
             sourceLoaded = false
             sourceGuiWindow = false
+            stopLoading()
             showCard(true)
             setStatus("Mã gốc không mở được: " .. tostring(err), ERROR)
             button.Text = translateStatic("THỬ MỞ LẠI")
@@ -1275,6 +1445,11 @@ local revealAttempt = 0
 local function visibleBrand(root, label)
     if not root.Parent or not root.Enabled or not label.Parent or
        label.AbsoluteSize.X < 10 or label.AbsoluteSize.Y < 10 then return false end
+    local camera = workspace.CurrentCamera
+    if not camera then return false end
+    local pos, size, view = label.AbsolutePosition, label.AbsoluteSize, camera.ViewportSize
+    if pos.X + size.X <= 0 or pos.Y + size.Y <= 0 or
+       pos.X >= view.X or pos.Y >= view.Y then return false end
     local node = label
     while node and node ~= root do
         if node:IsA("GuiObject") and not node.Visible then return false end
@@ -1282,32 +1457,97 @@ local function visibleBrand(root, label)
     end
     return node == root
 end
+local function menuTitleOpen()
+    for root, label in pairs(brandedRoots) do
+        if typeof(label) == "Instance" and sourceTitleRendered(root, label) then
+            return true
+        end
+    end
+    return false
+end
+local function openOriginalMenu(root, badge)
+    if menuTitleOpen() then return true end
+    local target = badge.Parent
+    for _ = 1, 4 do
+        if not target or target == root then break end
+        if target:IsA("GuiButton") then break end
+        target = target.Parent
+    end
+    local function waitForOpen()
+        local deadline = os.clock() + 1.5
+        repeat
+            if menuTitleOpen() then return true end
+            task.wait(0.1)
+        until os.clock() >= deadline
+        return menuTitleOpen()
+    end
+    if target and target:IsA("GuiButton") then
+        if type(firesignal) == "function" then
+            if pcall(firesignal, target.Activated) then return waitForOpen() end
+        end
+    end
+    if type(keypress) == "function" and type(keyrelease) == "function" then
+        local ok = pcall(function()
+            keypress(0xA2)
+            task.wait(0.05)
+            keyrelease(0xA2)
+        end)
+        if ok then return waitForOpen() end
+    end
+    local ok = pcall(function()
+        local input = game:GetService("VirtualInputManager")
+        input:SendKeyEvent(true, Enum.KeyCode.LeftControl, false, game)
+        task.wait(0.05)
+        input:SendKeyEvent(false, Enum.KeyCode.LeftControl, false, game)
+    end)
+    if ok then return waitForOpen() end
+    return false
+end
 local function waitForFloatingBrand()
     revealAttempt += 1
     local thisAttempt = revealAttempt
     task.spawn(function()
-        local started, readySince = os.clock(), nil
+        local runningSince, readySince = nil, nil
         while gui.Parent and verified and thisAttempt == revealAttempt do
-            local ready = false
+            local readyRoot, readyLabel
             for root, label in pairs(floatingMenus) do
                 if visibleBrand(root, label) then
-                    ready = true
+                    readyRoot, readyLabel = root, label
                     break
                 end
             end
-            if ready then
+            if readyRoot then
                 readySince = readySince or os.clock()
                 if os.clock() - readySince >= 0.9 then
-                    hideGate()
-                    shade.BackgroundTransparency = 0.4
-                    button.Visible = true
+                    local completedEpoch = loadingEpoch
+                    completeLoading(function()
+                        if thisAttempt ~= revealAttempt or completedEpoch ~= loadingEpoch or
+                           not verified or not gui.Parent then return end
+                        if visibleBrand(readyRoot, readyLabel) then
+                            local opened = openOriginalMenu(readyRoot, readyLabel)
+                            if thisAttempt ~= revealAttempt or completedEpoch ~= loadingEpoch or
+                               not verified or not gui.Parent then return end
+                            if not visibleBrand(readyRoot, readyLabel) then
+                                waitForFloatingBrand()
+                                return
+                            end
+                            hideGate()
+                            shade.BackgroundTransparency = 0.4
+                            button.Visible = true
+                            if not opened then notify("Menu chưa tự mở; chạm logo B để mở.") end
+                        else
+                            waitForFloatingBrand()
+                        end
+                    end)
                     return
                 end
             else
                 readySince = nil
             end
             if not sourceLoaded then return end
-            if os.clock() - started >= 12 then
+            if loadingGoal >= 90 then runningSince = runningSince or os.clock() end
+            if runningSince and os.clock() - runningSince >= 12 then
+                stopLoading()
                 button.Visible = true
                 button.Text = translateStatic("QUÉT LẠI LOGO B")
                 setStatus("Chưa tìm được nút logo B. Bấm quét lại hoặc vào lại game.", ERROR)
@@ -1321,6 +1561,7 @@ local startTimer
 local function verify(optionalKey)
     if busy then return end
     if verified then
+        beginLoading()
         scanForMatchingLogos()
         launchSource()
         waitForFloatingBrand()
@@ -1387,7 +1628,6 @@ local function verify(optionalKey)
             keyBox.PlaceholderText = "Key đã xác thực"
             keyBox.Visible = false
             button.Text = translateStatic("MỞ CHỨC NĂNG")
-            setStatus("Đang thay logo cũ bằng logo B...", RED_PALE)
             notify("Chào mừng ae thành công vô scrip")
             shade.BackgroundTransparency = 0
             shade.Visible = true
@@ -1395,6 +1635,7 @@ local function verify(optionalKey)
             card.Visible = true
             bubble.Visible = false
             button.Visible = false
+            beginLoading()
             launchSource()
             waitForFloatingBrand()
             startTimer()
@@ -1411,6 +1652,7 @@ local timerStarted = false
 local function expiredKey(reason)
     if not verified then return end
     verified = false
+    stopLoading()
     recheckAttempt += 1
     activeKey = nil
     verifiedUntil = nil
